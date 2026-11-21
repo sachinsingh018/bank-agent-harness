@@ -2,7 +2,7 @@
 // from the bundle; when a field is missing the reader returns null and the page hides that
 // part instead of showing a made up value.
 
-import type { HeldoutResults, Results, ResultsSplit } from "./bundle-types";
+import type { HeldoutResults, ModelRun, Results, ResultsSplit } from "./bundle-types";
 
 function num(record: unknown, key: string): number | null {
   if (record === null || typeof record !== "object") return null;
@@ -103,6 +103,61 @@ export function groundingView(held: HeldoutResults): GroundingView | null {
 export function headlineHeldout(results: Results | null | undefined): HeldoutResults | null {
   if (!results || results.headline_source !== "heldout") return null;
   return results.heldout ?? null;
+}
+
+export interface ModelRunView {
+  tag: string;
+  label: string;
+  kind: "heldout" | "dev_sample";
+  evalRunId: string | null;
+  promptVersion: string | null;
+  early: SplitView;
+  /** Alerts in the whole run, early and late. */
+  total: number | null;
+  reviewCount: number | null;
+  grounding: GroundingView | null;
+  notes: string[];
+}
+
+export interface ModelsView {
+  heldout: ModelRunView[];
+  devSample: ModelRunView[];
+  planned: string[];
+}
+
+function modelRunView(run: ModelRun): ModelRunView | null {
+  const early = splitView(run.splits?.early);
+  const kind = run.kind === "heldout" || run.kind === "dev_sample" ? run.kind : null;
+  if (!early || !kind || !run.tag || !run.label) return null;
+  return {
+    tag: run.tag,
+    label: run.label,
+    kind,
+    evalRunId: run.eval_run_id ?? null,
+    promptVersion: run.prompt_version ?? null,
+    early,
+    total: splitView(run.splits?.all)?.n ?? null,
+    reviewCount: humanReviewView(run)?.count ?? null,
+    grounding: groundingView(run),
+    notes: (run.notes ?? []).filter((n): n is string => typeof n === "string"),
+  };
+}
+
+/** Model runs split by kind, plus planned model labels. Null when results.json has no usable
+ *  model_runs, so the page hides the section. */
+export function modelsView(results: Results | null | undefined): ModelsView | null {
+  const runs = results?.model_runs;
+  if (!Array.isArray(runs)) return null;
+  const views = runs.map(modelRunView).filter((v): v is ModelRunView => v !== null);
+  if (views.length === 0) return null;
+  const planned = (results?.planned_models ?? [])
+    .filter((m) => m?.status === "planned" && typeof m.label === "string")
+    .map((m) => m.label as string);
+  return {
+    heldout: views.filter((v) => v.kind === "heldout"),
+    devSample: views.filter((v) => v.kind === "dev_sample"),
+    planned,
+  };
 }
 
 export interface RulesContext {

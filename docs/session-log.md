@@ -4,6 +4,10 @@ Start here in a new chat. This is a summary, not a raw transcript. The repo is p
 
 Update this file at the end of each working session. Do not track setup status here: hosting, database and secrets are managed outside the repo.
 
+## Claude relay runs on the site (2026-11-21, branch feat/claude-relay-runs)
+- Relay provider lets a Claude Code session answer model calls through files (no API credit). Two runs, tagged claude-code-session: held-out 20261121T151107Z-5cdc9d (73 alerts) and a 27 alert dev sample 20261121T152522Z-c3f54c. Decision 0011 lists the limits (instruction-only isolation, estimated tokens, reworded sample file, one alert seen in notes).
+- `results.json` has `model_runs` and `planned_models`; /results has a "Models compared on the same held-out alerts" section. Bundle re-exported from the local database; the 8 run files are unchanged. Nothing committed yet.
+
 ## UI showpiece (2026-11-19, branch ui-showpiece)
 - Plan `docs/plans/ui-showpiece.md`, prompt `docs/notes/trythis.md`. Safety: local tag `pre-ui-showpiece` (97e2726) and pushed branch `backup/pre-ui-showpiece`. main not pushed.
 - S1a done (b86d0db): `evals/export_showcase.py` writes `apps/web/content/showcase/v1` (8 curated runs, about 480 KB, compact JSON because indented run 61e56e79 was over 120 KB). Decision 0008. Rerun: `python -m evals.export_showcase --database-url <local> --export-date <date> --git-commit <sha> --out apps/web/content/showcase/v1`.

@@ -54,6 +54,8 @@ DEV_DATASET = Path("evals/datasets/aml_alerts_dev_v1.json")
 HELDOUT_DATASET = Path("evals/datasets/aml_alerts_heldout_v1.json")
 SCORE_PATH = Path("evals/runs/20261118T234719Z-cd5c6c/score.json")
 HELDOUT_SCORE_PATH = Path("evals/runs/20261120T032954Z-00b166/score.json")
+CLAUDE_HELDOUT_SCORE_PATH = Path("evals/runs/20261121T151107Z-5cdc9d/score.json")
+CLAUDE_DEV_SCORE_PATH = Path("evals/runs/20261121T152522Z-c3f54c/score.json")
 RULES_BASELINE = Path("evals/baselines/aml_rules_v1.json")
 
 
@@ -149,6 +151,8 @@ class Sources:
     heldout_dataset: Path = HELDOUT_DATASET
     score: Path = SCORE_PATH
     heldout_score: Path = HELDOUT_SCORE_PATH
+    claude_heldout_score: Path = CLAUDE_HELDOUT_SCORE_PATH
+    claude_dev_score: Path = CLAUDE_DEV_SCORE_PATH
     rules_baseline: Path = RULES_BASELINE
 
 
@@ -472,6 +476,76 @@ def _heldout(score: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+NEMOTRON_LABEL = "Nemotron 3 Ultra, free model on OpenRouter"
+CLAUDE_LABEL = "Claude, answered through a Claude Code session"
+NEMOTRON_NOTES = ["Free model, so the cost per case was $0.", "The reviewer agent was off."]
+CLAUDE_NOTES = [
+    "Token counts are estimates and the cost per case is not measured.",
+    "This is not a paid API run of a Claude API model.",
+    "The answering agents were told to use only the harness tools. That is an instruction, "
+    "not a technical block.",
+    "No reviewer agent was used.",
+]
+
+
+def _dev_note(score: dict[str, Any]) -> str:
+    n = score["splits"]["all"]["alerts"]
+    return f"The dev sample is {n} alerts drawn by a fixed hash rule and is indicative only."
+
+
+PLANNED_MODELS: list[dict[str, str]] = [
+    {"tag": "deepseek", "label": "DeepSeek", "status": "planned"}
+]
+
+
+def _model_run(
+    score: dict[str, Any], *, tag: str, label: str, kind: str, notes: list[str]
+) -> dict[str, Any]:
+    return {**_heldout(score), "tag": tag, "label": label, "kind": kind, "notes": notes}
+
+
+def build_model_runs(sources: Sources) -> list[dict[str, Any]]:
+    """Nemotron held-out, then Claude held-out and Claude dev sample. The Claude runs are
+    optional: a missing file skips that entry. An unreadable one still raises ExportError."""
+    runs: list[dict[str, Any]] = []
+    try:
+        held = _read_json(sources.heldout_score, "held-out score file")
+        runs.append(
+            _model_run(
+                held,
+                tag="nemotron",
+                label=NEMOTRON_LABEL,
+                kind="heldout",
+                notes=list(NEMOTRON_NOTES),
+            )
+        )
+        if sources.claude_heldout_score.is_file():
+            claude = _read_json(sources.claude_heldout_score, "Claude held-out score file")
+            runs.append(
+                _model_run(
+                    claude,
+                    tag="claude",
+                    label=CLAUDE_LABEL,
+                    kind="heldout",
+                    notes=list(CLAUDE_NOTES),
+                )
+            )
+        if sources.claude_dev_score.is_file():
+            dev = _read_json(sources.claude_dev_score, "Claude dev sample score file")
+            runs.append(
+                _model_run(
+                    dev,
+                    tag="claude",
+                    label=CLAUDE_LABEL,
+                    kind="dev_sample",
+                    notes=[*CLAUDE_NOTES, _dev_note(dev)],
+                )
+            )
+    except (KeyError, TypeError):
+        raise ExportError("a model run score file is missing an expected field") from None
+    return runs
+
+
 def build_results(sources: Sources) -> dict[str, Any]:
     score = _read_json(sources.score, "score file")
     held_score = _read_json(sources.heldout_score, "held-out score file")
@@ -533,6 +607,8 @@ def build_results(sources: Sources) -> dict[str, Any]:
             "notes": notes,
             "heldout": heldout,
             "headline_source": "heldout",
+            "model_runs": build_model_runs(sources),
+            "planned_models": [dict(m) for m in PLANNED_MODELS],
         }
     except (KeyError, TypeError):
         raise ExportError(

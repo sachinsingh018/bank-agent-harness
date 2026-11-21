@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { devPromptVersion, earlyCounts, firstRunId, heldout } from "./bundle";
+import { devPromptVersion, earlyCounts, firstRunId, heldout, modelRuns } from "./bundle";
 
 const REPO = "https://github.com/sachinsingh018/bank-agent-harness";
 
@@ -150,6 +150,48 @@ test("results leads with the held-out section and its caveats", async ({ page })
   );
   await expect(page.getByRole("note")).toContainText("not a head-to-head comparison");
   await expect(page.locator("body")).not.toContainText(/no run on the held-out|no held-out run/i);
+});
+
+test("results compares models on the held-out alerts", async ({ page }) => {
+  const { runs, planned } = modelRuns();
+  await page.goto("/results");
+  const section = page.getByRole("region", { name: "Models compared on the same held-out alerts" });
+  if (runs.length === 0) {
+    await expect(section).toHaveCount(0);
+    return;
+  }
+  await expect(section).toBeVisible();
+  const headings = page.getByRole("heading", { level: 2 });
+  const titles = await headings.allTextContents();
+  const modelsAt = titles.indexOf("Models compared on the same held-out alerts");
+  expect(modelsAt).toBeGreaterThan(titles.findIndex((t) => /^The headline:/.test(t)));
+  expect(modelsAt).toBeLessThan(titles.findIndex((t) => /^Development alerts:/.test(t)));
+
+  const held = runs.filter((r) => r.kind === "heldout");
+  const table = section.getByRole("table").first();
+  await expect(table.locator("tbody tr")).toHaveCount(held.length);
+  for (const [i, run] of held.entries()) {
+    const row = table.locator("tbody tr").nth(i);
+    const c = run.splits.early.counts;
+    await expect(row.locator("th")).toContainText(run.tag);
+    await expect(row.locator("th")).toContainText(run.label);
+    await expect(row).toContainText(`${c.false_closed} of ${c.false_total}`);
+    await expect(row).toContainText(`${c.real_closed} of ${c.real_total}`);
+    await expect(row).toContainText(String(run.human_review.count));
+    await expect(row).toContainText(`${run.grounding.grounded} of ${run.grounding.claims}`);
+  }
+  for (const run of runs) {
+    for (const note of run.notes) {
+      await expect(section).toContainText(note);
+    }
+  }
+  const dev = runs.filter((r) => r.kind === "dev_sample");
+  if (dev.length > 0) {
+    await expect(section).toContainText(`Indicative only, ${dev[0]?.splits.all.n} alerts`);
+  }
+  for (const label of planned) {
+    await expect(section).toContainText(`Planned: ${label}`);
+  }
 });
 
 test("about renders", async ({ page }) => {
