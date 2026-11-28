@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -356,6 +357,101 @@ def test_results_heldout_block(tmp_path: Path) -> None:
     # The development block keeps its own run and shape.
     assert out["eval_run_id"] == "eval-1" and out["prompt_version"] == "v3"
     assert ex.dumps(out) == ex.dumps(ex.build_results(sources))
+
+
+def _claude_sources(tmp_path: Path, *, with_dev: bool = True) -> ex.Sources:
+    base = _write_score(tmp_path)
+    held = (tmp_path / "held_score.json").read_text(encoding="utf-8")
+    (tmp_path / "claude_held.json").write_text(
+        held.replace("free/model", "claude-code-session"), encoding="utf-8"
+    )
+    dev = tmp_path / "claude_dev.json"
+    if with_dev:
+        dev.write_text(held.replace("eval-held", "eval-dev"), encoding="utf-8")
+    return ex.Sources(
+        score=base.score,
+        heldout_score=base.heldout_score,
+        claude_heldout_score=tmp_path / "claude_held.json",
+        claude_dev_score=dev,
+        nemotron_checked_score=tmp_path / "none_checked.json",
+        rules_baseline=base.rules_baseline,
+    )
+
+
+def test_model_runs_order_tags_and_notes(tmp_path: Path) -> None:
+    out = ex.build_results(_claude_sources(tmp_path))
+    runs = out["model_runs"]
+    assert [(r["tag"], r["kind"]) for r in runs] == [
+        ("nemotron", "heldout"),
+        ("claude", "heldout"),
+        ("claude", "dev_sample"),
+    ]
+    assert runs[0]["label"] == "Nemotron 3 Ultra, free model on OpenRouter"
+    assert runs[1]["label"] == "Claude, answered through a Claude Code session"
+    assert runs[1]["model"] == "claude-code-session"
+    assert runs[0]["eval_run_id"] == out["heldout"]["eval_run_id"]
+    assert runs[0]["splits"]["early"]["counts"]["false_closed"] == 4
+    assert runs[2]["eval_run_id"] == "eval-dev"
+    joined = " ".join(runs[2]["notes"])
+    for phrase in (
+        "estimates",
+        "not a paid API run",
+        "instruction",
+        "9 alerts",
+        "indicative only",
+        "No reviewer agent",
+    ):
+        assert phrase in joined
+    assert "$0" in " ".join(runs[0]["notes"])
+    assert out["planned_models"] == [{"tag": "deepseek", "label": "DeepSeek", "status": "planned"}]
+    assert not any(d in json.dumps(out) for d in DASHES)
+
+
+def test_model_runs_skip_missing_claude_files(tmp_path: Path) -> None:
+    out = ex.build_results(_claude_sources(tmp_path, with_dev=False))
+    assert [r["kind"] for r in out["model_runs"]] == ["heldout", "heldout"]
+    base = _write_score(tmp_path)
+    plain = ex.build_results(
+        ex.Sources(
+            score=base.score,
+            heldout_score=base.heldout_score,
+            claude_heldout_score=tmp_path / "none1.json",
+            claude_dev_score=tmp_path / "none2.json",
+            nemotron_checked_score=tmp_path / "none3.json",
+            rules_baseline=base.rules_baseline,
+        )
+    )
+    assert [r["tag"] for r in plain["model_runs"]] == ["nemotron"]
+    assert plain["heldout"] == out["heldout"]
+
+
+def test_model_runs_checked_entry(tmp_path: Path) -> None:
+    sources = _claude_sources(tmp_path, with_dev=False)
+    score = json.loads((tmp_path / "held_score.json").read_text(encoding="utf-8"))
+    score["splits"]["all"]["review"] = {
+        "reviewed": 6,
+        "approved": 2,
+        "rejected": 4,
+        "rejected_closes": {"true_negative": 3, "missed_positive": 1},
+    }
+    checked = tmp_path / "checked.json"
+    checked.write_text(json.dumps(score), encoding="utf-8")
+    out = ex.build_results(replace(sources, nemotron_checked_score=checked))
+    runs = out["model_runs"]
+    assert [r["label"] for r in runs][:2] == [ex.NEMOTRON_LABEL, ex.NEMOTRON_CHECKED_LABEL]
+    entry = runs[1]
+    assert entry["tag"] == "nemotron" and entry["kind"] == "heldout"
+    assert entry["reviewer"] == {
+        "label": ex.CHECKER_LABEL,
+        "reviewed": 6,
+        "approved": 2,
+        "rejected": 4,
+        "rejected_closes_that_were_correct": 3,
+        "rejected_closes_that_missed_a_real_case": 1,
+    }
+    joined = " ".join(entry["notes"])
+    assert "rejected 4 of 6 reviewed cases" in joined and "3 closes that were correct" in joined
+    assert not any(d in json.dumps(out) for d in DASHES)
 
 
 def test_results_refuses_missing_heldout_score(tmp_path: Path) -> None:

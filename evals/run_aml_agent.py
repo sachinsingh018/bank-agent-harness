@@ -99,6 +99,7 @@ API_KEY_ENV: dict[Provider, str | None] = {
     "anthropic": "ANTHROPIC_API_KEY",
     "openrouter": "OPENROUTER_API_KEY",
     "scripted": None,
+    "relay": None,
 }
 RESULTS_FILE = "results.jsonl"
 MANIFEST_FILE = "manifest.json"
@@ -606,12 +607,38 @@ def _build_parser() -> argparse.ArgumentParser:
         default="off",
         help=f"show saved reviewer lessons to the agent (reads them through {WRITE_URL_ENV})",
     )
+    parser.add_argument(
+        "--max-wall-seconds",
+        type=int,
+        default=None,
+        help="override max_wall_seconds for the maker (default: config/harness.toml)",
+    )
+    parser.add_argument(
+        "--reviewer-max-wall-seconds",
+        type=int,
+        default=None,
+        help="override max_wall_seconds for the checker (default: config/harness.toml)",
+    )
     parser.add_argument("--no-trace", action="store_true", help="do not send this run to Langfuse")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
+    if args.max_wall_seconds is not None and args.max_wall_seconds < 1:
+        print("error: --max-wall-seconds must be at least 1")
+        return 2
+    if args.reviewer_max_wall_seconds is not None and args.reviewer_max_wall_seconds < 1:
+        print("error: --reviewer-max-wall-seconds must be at least 1")
+        return 2
+    limits: HarnessLimits | None = None
+    if args.max_wall_seconds is not None:
+        limits = load_limits().model_copy(update={"max_wall_seconds": args.max_wall_seconds})
+    reviewer_limits: HarnessLimits | None = None
+    if args.reviewer_max_wall_seconds is not None:
+        reviewer_limits = load_reviewer_limits().model_copy(
+            update={"max_wall_seconds": args.reviewer_max_wall_seconds}
+        )
     url = os.environ.get("DATABASE_URL")
     try:
         if not url:
@@ -652,6 +679,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 limit=args.limit,
                 concurrency=args.concurrency,
                 out_dir=args.out_dir,
+                limits=limits,
+                reviewer_limits=reviewer_limits,
                 record_engine=record_engine,
                 review=not args.no_review,
                 reviewer_profile_name=args.reviewer_profile,

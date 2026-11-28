@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from harness.models.anthropic_adapter import AnthropicAdapter
 from harness.models.config import ModelProfile
 from harness.models.openrouter_adapter import OpenRouterAdapter
+from harness.models.relay_adapter import RelayAdapter
 from harness.models.scripted_adapter import ScriptedAdapter, ScriptItem
 from harness.models.types import ModelAdapter
 
@@ -19,6 +20,8 @@ def make_adapter(
         return AnthropicAdapter(profile)
     if profile.provider == "openrouter":
         return OpenRouterAdapter(profile)
+    if profile.provider == "relay":
+        return RelayAdapter(profile)
     if profile.provider == "scripted":
         if scripted_responses is None:
             raise ValueError("the scripted provider needs scripted_responses")

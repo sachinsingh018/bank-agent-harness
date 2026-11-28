@@ -124,6 +124,34 @@ export interface HeldoutResults {
   grounding?: Grounding | null;
 }
 
+/** One model's eval run in results.json "model_runs": a held-out or dev sample score plus
+ *  a tag and plain notes. Every field is optional; readers skip what is missing. */
+export interface ModelRun extends HeldoutResults {
+  tag?: string | null;
+  label?: string | null;
+  /** "heldout" or "dev_sample". */
+  kind?: string | null;
+  notes?: string[] | null;
+  /** Present when a checker (reviewer agent) was on for this run. */
+  reviewer?: ModelRunReviewer | null;
+}
+
+export interface ModelRunReviewer {
+  label?: string | null;
+  reviewed?: number | null;
+  approved?: number | null;
+  rejected?: number | null;
+  rejected_closes_that_were_correct?: number | null;
+  rejected_closes_that_missed_a_real_case?: number | null;
+}
+
+/** A model not run yet, listed so the page can say so. */
+export interface PlannedModel {
+  tag?: string | null;
+  label?: string | null;
+  status?: string | null;
+}
+
 /** results.json: the development eval run at the top level, the held-out run under heldout. */
 export interface Results {
   eval_run_id?: string | null;
@@ -139,4 +167,7 @@ export interface Results {
   heldout?: HeldoutResults | null;
   /** Which block the landing headline uses: "heldout" when the held-out run is present. */
   headline_source?: string | null;
+  /** Runs from several models, each tagged. Absent in older bundles. */
+  model_runs?: ModelRun[] | null;
+  planned_models?: PlannedModel[] | null;
 }

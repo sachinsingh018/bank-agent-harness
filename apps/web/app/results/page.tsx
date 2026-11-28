@@ -8,9 +8,11 @@ import {
   groundingView,
   headlineHeldout,
   humanReviewView,
+  modelsView,
   REVIEW_REASONS,
   rulesContext,
   splitView,
+  type ModelRunView,
   type Outcome,
   type SplitView,
 } from "../../lib/results-view";
@@ -72,6 +74,75 @@ function SplitTable({ view, caption }: { view: SplitView; caption: string }) {
   );
 }
 
+function ModelTable({ runs, caption }: { runs: ModelRunView[]; caption: string }) {
+  return (
+    <div className={`table-wrap ${styles.table}`}>
+      <table>
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Model</th>
+            <th scope="col" className="num">
+              False positives closed
+            </th>
+            <th scope="col" className="num">
+              True positives closed
+            </th>
+            <th scope="col" className="num">
+              Routed to analyst review
+            </th>
+            <th scope="col" className="num">
+              Grounded claims
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map((r) => (
+            <tr key={`${r.kind}-${r.evalRunId ?? r.label}`}>
+              <th scope="row">
+                <span className={styles.tag}>{r.tag}</span> {r.label}
+                {r.checker && (
+                  <>
+                    {" "}
+                    <span className={styles.tag}>Checker: {r.checker}</span>
+                  </>
+                )}
+              </th>
+              <td className="num">
+                {r.early.agent.falseClosed} of {r.early.agent.falseTotal}
+              </td>
+              <td className="num">
+                {r.early.agent.realClosed} of {r.early.agent.realTotal}
+              </td>
+              <td className="num">{r.reviewCount ?? "n/a"}</td>
+              <td className="num">
+                {r.grounding ? `${r.grounding.grounded} of ${r.grounding.claims}` : "n/a"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function RunNotes({ run }: { run: ModelRunView }) {
+  if (run.notes.length === 0) return null;
+  return (
+    <>
+      <h4>
+        <span className={styles.tag}>{run.tag}</span> {run.label}
+        {run.kind === "dev_sample" ? ", dev sample" : ", held-out"}
+      </h4>
+      <ul className={`plain prose ${styles.runNotes}`}>
+        {run.notes.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function CountPair({ o }: { o: Outcome }) {
   return (
     <div className={styles.pair}>
@@ -118,6 +189,9 @@ export default async function ResultsPage() {
   const heldAll = splitView(held?.splits?.all);
   const heldReview = held ? humanReviewView(held) : null;
   const grounding = held ? groundingView(held) : null;
+  const models = modelsView(results);
+  const devTotal = models?.devSample[0]?.total ?? null;
+  const devCount = devTotal === null ? "" : `, ${devTotal} alerts`;
   const cutoff = results?.late_cutoff ?? null;
   const late =
     early && all
@@ -216,6 +290,52 @@ export default async function ResultsPage() {
               development run used prompt {results.prompt_version ?? "an earlier version"}.
               Different prompt versions mean the two sections are not a head-to-head comparison.
             </p>
+          )}
+
+          {models && (
+            <section aria-labelledby="models-title" className={styles.models}>
+              <h2 id="models-title">Models compared on the same held-out alerts</h2>
+              {models.heldout.length > 0 && (
+                <>
+                  <p className="prose">
+                    Each row is one model on the early held-out alerts ({models.heldout[0]?.early.n}{" "}
+                    alerts), scored the same way. Counts are the false positives and true
+                    positives the model would recommend closing.
+                  </p>
+                  <ModelTable
+                    runs={models.heldout}
+                    caption="Models compared on the early held-out alerts"
+                  />
+                </>
+              )}
+              {models.devSample.length > 0 && (
+                <>
+                  <h3>Dev sample, indicative only{devCount}</h3>
+                  <p className="prose">
+                    Indicative only{devCount}, a sample of the development alerts. The table counts the{" "}
+                    {models.devSample[0]?.early.n} early ones. The prompts were tuned on
+                    development alerts, so do not compare this table with the one above.
+                  </p>
+                  <ModelTable
+                    runs={models.devSample}
+                    caption={`Dev sample, indicative only${devCount}`}
+                  />
+                </>
+              )}
+              <h3>Notes on each run</h3>
+              {[...models.heldout, ...models.devSample].map((r) => (
+                <RunNotes key={`${r.kind}-${r.evalRunId ?? r.label}`} run={r} />
+              ))}
+              {models.heldout.some((r) => r.checker) && (
+                <p className="prose meta">
+                  Where a checker was on, every case it rejected went to an analyst. That raised
+                  recall but sent most cases to review.
+                </p>
+              )}
+              {models.planned.length > 0 && (
+                <p className="prose meta">Planned: {models.planned.join(", ")}</p>
+              )}
+            </section>
           )}
 
           <section aria-labelledby="early-title">

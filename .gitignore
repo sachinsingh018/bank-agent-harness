@@ -41,3 +41,4 @@ node_modules/
 
 # Eval run outputs (results, manifests, scores)
 evals/runs/
+evals/relay/

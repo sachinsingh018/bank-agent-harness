@@ -1,0 +1,33 @@
+# 0011: Relay provider and the Claude runs shown on the site
+
+**What:** A relay model provider lets a Claude Code session answer the harness's model calls through files: the harness writes a request, the session writes the answer, the loop continues unchanged. Two local eval runs used it and are now shown on /results as tagged model runs next to Nemotron:
+- Held-out run 20261121T151107Z-5cdc9d (73 alerts) and dev sample run 20261121T152522Z-c3f54c (27 alerts).
+- Both ran with prompt v5, the checker (reviewer agent) off, concurrency 20 and max-wall 1800 s.
+- `results.json` gains `model_runs` (Nemotron held-out, Claude held-out, Claude dev sample, each with tag, label, kind and notes) and `planned_models` (DeepSeek). Every older key is unchanged.
+
+**Why:** There was no API credit for a paid model. The relay gives a second model on the same alerts, tools, verifiers and scoring, so the comparison is at least on the same harness.
+
+**Naming:** Results are tagged `claude-code-session`, not `claude-opus-5-5` or any API model ID. It is not a paid API run of a Claude API model, and the site says so.
+
+**Limits, stated on the site:**
+- Isolation of labels is by instruction only. The answering agents were told to use only the harness tools and not to look up labels. That is an instruction, not a technical block.
+- Token counts are estimates and cost per case is not measured.
+- No reviewer agent was used.
+- The dev sample is 27 alerts drawn by a fixed hash rule. It is indicative only, and the prompts were tuned on development alerts.
+- The sample file was reworded after the run: alert ids are unchanged, only the `created_by` text, so its file hash differs from the one in the run manifest.
+- AL-0679023ed0bc, one of the 27 sampled alerts, had been seen in project notes, so the answering session may have known its outcome.
+
+**Exporter and site:** Claude score files are optional in the exporter: a missing file skips that entry, so the old export still works. The /results section is hidden when `model_runs` is absent. The landing headline stays the held-out Nemotron run.
+
+**Alternatives:**
+- Wait for API credit: delays any second-model result with no benefit to the harness work.
+- Run a free OpenRouter model only: no stronger model to compare against.
+- Hide the caveats and label the runs as Claude Opus: misleading, so rejected.
+
+## Addendum, 2026-11-28: Nemotron with a Claude Haiku checker
+
+**What:** Eval run 20261128T155109Z-f2dafd is a second run of Nemotron 3 Ultra (free model, prompt v5) on the 73 held-out alerts, this time with the checker (reviewer agent, prompt v2, max 3 tool steps) on. The checker was Claude Haiku answering through a Claude Code session via the relay. It is the fourth entry in `model_runs`, tagged nemotron with label "Nemotron 3 Ultra with a Claude Haiku checker" and a `reviewer` block of checker counts. The /results table shows a "Checker: Claude Haiku" marker on that row.
+
+**Setup:** Commit f1d00f9 added the `claude-haiku-session` profile and `--reviewer-max-wall-seconds`. Concurrency 10, reviewer wall clock 900 s. The first attempt was stopped after about 36 tool calls and restarted with higher concurrency under a new relay run id. One helper made a stray Claude Docs guide call that had no effect on any answer.
+
+**Limits, stated on the site:** It is the same alerts, model and prompt as the first Nemotron run, so the difference includes ordinary run to run variation. Token counts are estimates and cost is not measured. The helpers were told to use only the harness tools, an instruction and not a block. Every case the checker rejects goes to an analyst, so recall rose but most cases went to review.

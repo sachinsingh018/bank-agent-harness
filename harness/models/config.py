@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 DEFAULT_MODELS_PATH = Path(__file__).resolve().parents[2] / "config" / "models.toml"
 
-Provider = Literal["anthropic", "openrouter", "scripted"]
+Provider = Literal["anthropic", "openrouter", "scripted", "relay"]
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 _PER_MILLION = Decimal(1_000_000)
@@ -66,6 +66,8 @@ class ModelProfile(_Strict):
             raise ValueError("effort is only allowed for the anthropic provider")
         if self.provider_routing is not None and self.provider != "openrouter":
             raise ValueError("provider_routing is only allowed for the openrouter provider")
+        if self.provider == "relay" and (self.effort is not None or self.provider_routing):
+            raise ValueError("the relay provider takes no effort or provider_routing")
         if self.provider == "scripted" and self.model != "scripted":
             raise ValueError('the scripted provider requires model "scripted"')
         return self

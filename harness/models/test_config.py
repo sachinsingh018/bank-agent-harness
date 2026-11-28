@@ -48,6 +48,7 @@ def test_repo_config_loads() -> None:
     assert eu.provider_routing.allow_fallbacks is False
     assert profiles["openrouter-free-dev"].prices.output == Decimal(0)
     assert profiles["scripted"].provider == "scripted"
+    assert profiles["claude-session"].provider == "relay"
     for name, profile in profiles.items():
         assert profile.name == name
 

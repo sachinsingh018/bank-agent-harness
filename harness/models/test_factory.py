@@ -6,6 +6,7 @@ from harness.models.anthropic_adapter import AnthropicAdapter
 from harness.models.config import ModelProfile, Prices
 from harness.models.factory import make_adapter
 from harness.models.openrouter_adapter import OpenRouterAdapter
+from harness.models.relay_adapter import RelayAdapter
 from harness.models.scripted_adapter import ScriptedAdapter, text_response
 
 _PRICES = Prices(input=Decimal(0), output=Decimal(0), cache_read=Decimal(0), cache_write=Decimal(0))
@@ -26,6 +27,7 @@ def _profile(provider: str, model: str) -> ModelProfile:
 def test_picks_class_by_provider() -> None:
     assert isinstance(make_adapter(_profile("anthropic", "claude-x")), AnthropicAdapter)
     assert isinstance(make_adapter(_profile("openrouter", "vendor/model")), OpenRouterAdapter)
+    assert isinstance(make_adapter(_profile("relay", "claude-code-session")), RelayAdapter)
     scripted = make_adapter(
         _profile("scripted", "scripted"), scripted_responses=[text_response("hi")]
     )

@@ -97,3 +97,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.models {
+  max-width: 52rem;
+}
+
+.tag {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--ink);
+  font-size: var(--size-meta);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.runNotes {
+  margin: 0.25rem 0 1rem;
+}

@@ -34,6 +34,22 @@ interface ResultsFile {
   };
 }
 
+export interface ModelRunFile {
+  tag: string;
+  label: string;
+  kind: string;
+  notes: string[];
+  reviewer?: { label: string; reviewed?: number; rejected?: number };
+  splits: { early: { n: number; counts: SplitCounts }; all: { n: number } };
+  human_review: { count: number };
+  grounding: { claims: number; grounded: number };
+}
+
+interface ResultsFileModels {
+  model_runs?: ModelRunFile[];
+  planned_models?: { label: string; status: string }[];
+}
+
 function readResults(): ResultsFile {
   const file = path.join(process.cwd(), "content", "showcase", "v1", "results.json");
   return JSON.parse(readFileSync(file, "utf8")) as ResultsFile;
@@ -52,4 +68,14 @@ export function heldout(): ResultsFile["heldout"] {
 /** The development prompt version from the committed results.json. */
 export function devPromptVersion(): string {
   return readResults().prompt_version;
+}
+
+/** Tagged model runs and planned models from results.json; empty when the bundle has none. */
+export function modelRuns(): { runs: ModelRunFile[]; planned: string[] } {
+  const file = path.join(process.cwd(), "content", "showcase", "v1", "results.json");
+  const body = JSON.parse(readFileSync(file, "utf8")) as ResultsFileModels;
+  return {
+    runs: body.model_runs ?? [],
+    planned: (body.planned_models ?? []).filter((m) => m.status === "planned").map((m) => m.label),
+  };
 }
