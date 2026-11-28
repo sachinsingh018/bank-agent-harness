@@ -3,6 +3,7 @@
 
 import type { RunDetail } from "../../../lib/api";
 import { readFindings } from "../../../lib/format";
+import { ModelBadge, type BadgeFields } from "../../_ui/model-badge";
 import {
   AuditSection,
   ChecksSection,
@@ -13,13 +14,24 @@ import {
   Verdict,
 } from "../../_ui/case-file";
 
-export function CaseFileView({ run }: { run: RunDetail }) {
+export function CaseFileView({
+  run,
+  badge = null,
+}: {
+  run: RunDetail;
+  badge?: BadgeFields | null;
+}) {
   const findings = readFindings(run.findings);
   const byId = new Map(run.cited_transfers.map((t) => [t.txn_id, t]));
   const missing = new Set(run.missing_txn_ids);
   return (
     <div className="case-grid">
       <div className="case-main">
+        {badge?.model_label && (
+          <p className="watch-badge">
+            <ModelBadge fields={badge} />
+          </p>
+        )}
         <Verdict run={run} />
         {findings ? (
           <>

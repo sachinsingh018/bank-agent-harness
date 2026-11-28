@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { devPromptVersion, earlyCounts, firstRunId, heldout, modelRuns } from "./bundle";
+import {
+  devPromptVersion,
+  earlyCounts,
+  firstRunId,
+  heldout,
+  modelRuns,
+  runCards,
+} from "./bundle";
 
 const REPO = "https://github.com/sachinsingh018/bank-agent-harness";
 
@@ -99,6 +106,60 @@ test("gallery renders the recorded cases", async ({ page }) => {
   await page.goto("/watch");
   await expect(page.getByRole("heading", { level: 1, name: "Case library" })).toBeVisible();
   await expect(page.locator(".case-card").first()).toBeVisible();
+});
+
+test("gallery shows the recorded model badges, the legend and every case", async ({ page }) => {
+  const cards = runCards();
+  await page.goto("/watch");
+  await expect(page.locator(".case-card")).toHaveCount(cards.length);
+  await expect(
+    page.getByText("Badge shows the model that produced the recommendation. DeepSeek: tried separately by the author, results not included in this dataset."),
+  ).toBeVisible();
+  const nemotron = cards.filter((c) => c.model_tag === "nemotron").length;
+  const claude = cards.filter((c) => c.model_tag === "claude").length;
+  expect(nemotron).toBeGreaterThan(0);
+  expect(claude).toBeGreaterThan(0);
+  await expect(page.locator('.model-badge[data-model-tag="nemotron"]')).toHaveCount(nemotron);
+  await expect(page.locator('.model-badge[data-model-tag="claude"]')).toHaveCount(claude);
+  await expect(page.locator(".model-badge", { hasText: /deep.?seek/i })).toHaveCount(0);
+});
+
+test("replay pages carry the badge of the model that ran them, never DeepSeek", async ({
+  page,
+}) => {
+  const cards = runCards();
+  const nemotron = cards.find((c) => c.model_tag === "nemotron");
+  const claude = cards.find((c) => c.model_tag === "claude");
+  if (!nemotron || !claude) throw new Error("The bundle needs a Nemotron and a Claude case.");
+  for (const card of [nemotron, claude]) {
+    await page.goto(`/watch/${card.run_id}`);
+    await expect(page.locator(".watch-head .model-badge")).toContainText(
+      `Model: ${card.model_label}`,
+    );
+  }
+  for (const card of cards) {
+    await page.goto(`/watch/${card.run_id}`);
+    await expect(page.locator(".model-badge", { hasText: /deep.?seek/i })).toHaveCount(0);
+  }
+});
+
+test("relay runs are labelled as estimates and not measured", async ({ page }) => {
+  const claude = runCards().find((c) => c.model_tag === "claude");
+  const nemotron = runCards().find((c) => c.model_tag === "nemotron");
+  if (!claude || !nemotron) throw new Error("The bundle needs a Nemotron and a Claude case.");
+  await page.goto(`/watch/${claude.run_id}`);
+  const strip = page.getByRole("region", { name: "About this recording" });
+  await expect(strip).toContainText("Tokens (estimate)");
+  await expect(strip).toContainText("Cost not measured");
+  await expect(strip).toContainText("Time (includes the helper agent's thinking)");
+  await expect(strip).not.toContainText("$0");
+  await expect(page.locator(".watch-head .meta")).toContainText(
+    "Investigated by Claude, answered through a Claude Code session",
+  );
+  await page.goto(`/watch/${nemotron.run_id}`);
+  const other = page.getByRole("region", { name: "About this recording" });
+  await expect(other).toContainText("Model time");
+  await expect(other).not.toContainText("Tokens (estimate)");
 });
 
 test("replay opens at the first step", async ({ page }) => {
@@ -201,7 +262,9 @@ test("results compares models on the held-out alerts", async ({ page }) => {
     await expect(section).toContainText(`Indicative only, ${dev[0]?.splits.all.n} alerts`);
   }
   for (const label of planned) {
-    await expect(section).toContainText(`Planned: ${label}`);
+    await expect(section).toContainText(
+      `${label}: tried separately by the author, results not included in this dataset.`,
+    );
   }
 });
 

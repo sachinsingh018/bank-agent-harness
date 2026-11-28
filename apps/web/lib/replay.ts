@@ -50,8 +50,14 @@ export const ACTOR_LABELS: Record<StepActor, string> = {
   reviewer: "Reviewer agent",
 };
 
+/** A run answered through a Claude Code session: tokens are estimates, cost is not measured. */
+export function isRelay(provider: string | null | undefined): boolean {
+  return provider === "relay";
+}
+
 export function modelLabel(model: { provider: string; model: string }): string {
   if (model.provider === "scripted") return "scripted test run";
+  if (isRelay(model.provider)) return "Claude, answered through a Claude Code session";
   const name = model.model.split("/").pop() ?? model.model;
   return name.replace(/:free$/, "");
 }

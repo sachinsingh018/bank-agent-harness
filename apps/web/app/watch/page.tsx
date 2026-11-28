@@ -34,6 +34,13 @@ export default async function WatchGallery() {
         investigated it and how the checks and the reviewer agent assessed its answer.
       </p>
 
+      {!error && items.some((i) => i.model_label) && (
+        <p className="meta model-legend">
+          Badge shows the model that produced the recommendation. DeepSeek: tried separately by
+          the author, results not included in this dataset.
+        </p>
+      )}
+
       {error && <p className="notice error">{error}</p>}
 
       {!error && (

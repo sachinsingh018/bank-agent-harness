@@ -1839,3 +1839,131 @@ button.claim-button[aria-pressed="true"] {
     scroll-behavior: auto !important;
   }
 }
+
+.model-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.1rem 0.5rem;
+  padding: 0.1rem 0.55rem 0.1rem 0.45rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+  font-size: var(--size-meta);
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+.model-badge .model-mark {
+  flex: none;
+  color: var(--intaglio);
+}
+
+.model-badge > span + span {
+  color: var(--steel);
+  font-weight: 450;
+}
+
+.model-legend {
+  margin: 0.5rem 0 0;
+}
+
+.watch-badge {
+  margin: 0 0 0.75rem;
+}
+
+
+/* ------------------------------------------------------------------ polish pass */
+
+/* Tables: row separators are already drawn; add zebra, a stronger header rule and a sticky
+ * first column inside the scroll wrapper so row names stay visible on narrow screens. */
+.table-wrap {
+  margin: 0.75rem 0 1rem;
+}
+
+thead th {
+  border-bottom: 1px solid var(--ink);
+  vertical-align: bottom;
+}
+
+tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+
+tbody tr:hover {
+  background: color-mix(in srgb, var(--intaglio) 8%, transparent);
+}
+
+td.num,
+th.num {
+  font-variant-numeric: tabular-nums;
+  padding-right: 0.9rem;
+}
+
+@media (max-width: 36rem) {
+  .table-wrap th:first-child,
+  .table-wrap td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--paper);
+    padding-left: 0.25rem;
+    padding-right: 0.6rem;
+    z-index: 1;
+    border-right: 1px solid var(--rule);
+  }
+}
+
+/* Gallery cards: a firmer hover and a visible keyboard focus. */
+.case-card {
+  background: var(--paper);
+  transition:
+    border-color 140ms ease-out,
+    transform 140ms ease-out;
+}
+
+.case-card:hover {
+  transform: translateY(-2px);
+}
+
+.case-card:focus-visible {
+  outline-offset: 3px;
+  border-color: var(--intaglio);
+}
+
+.card-body {
+  gap: 0.35rem;
+}
+
+.card-body .model-badge {
+  margin-bottom: 0.15rem;
+}
+
+.card-meta {
+  border-top: 1px solid var(--rule);
+  margin-top: auto;
+  padding-top: 0.4rem;
+}
+
+.chip {
+  transition:
+    border-color 140ms ease-out,
+    background-color 140ms ease-out;
+}
+
+.model-legend {
+  max-width: var(--prose);
+  color: var(--steel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case-card,
+  .chip {
+    transition: none;
+  }
+
+  .case-card:hover {
+    transform: none;
+  }
+}

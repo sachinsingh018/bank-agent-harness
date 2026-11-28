@@ -81,6 +81,7 @@ class Curated:
 STORIES: tuple[Story, ...] = (
     Story("prompt-versions", "One alert, four prompt versions"),
     Story("other-detectors", "True positives across other scenarios"),
+    Story("claude-dev-sample", "Claude on the same development alerts"),
 )
 
 # The gallery, in order. Labels and captions are written by hand from the stored runs.
@@ -139,6 +140,70 @@ CURATED: tuple[Curated, ...] = (
         "to analyst review. The analyst rejected the escalation: only 2 of 31 transfers are "
         "laundering.",
         None,
+    ),
+    Curated(
+        "3cfe3322-034a-4cf3-a253-aee09dae5195",
+        "True positive, escalated",
+        "Claude, answered through a Claude Code session, recommended escalating this "
+        "scatter-gather alert at confidence 0.82. The alert is a true positive, so the "
+        "recommendation was right.",
+        "claude-dev-sample",
+    ),
+    Curated(
+        "9533c9c0-e990-42f1-a300-6a38e0df8f4a",
+        "True positive, escalated",
+        "Claude, answered through a Claude Code session, recommended escalating this fan-in "
+        "alert at confidence 0.65. The alert is a true positive, so the recommendation was "
+        "right.",
+        "claude-dev-sample",
+    ),
+    Curated(
+        "0b8f69d4-e1d8-42ad-a00c-9f51fd7582ec",
+        "True positive, closed",
+        "Claude, answered through a Claude Code session, recommended closing this fan-out "
+        "alert at confidence 0.35. The alert is a true positive, so this is a false negative. "
+        "It is the same alert as the first case in this library.",
+        "claude-dev-sample",
+    ),
+    Curated(
+        "1a2b2442-778d-4fa8-85c6-6ca202e25437",
+        "Escalated, a false positive",
+        "Claude, answered through a Claude Code session, recommended escalating this fan-out "
+        "alert at confidence 0.55. Under strict truth it is a false positive, though some of "
+        "its transfers are labelled laundering. An analyst would have worked it.",
+        "claude-dev-sample",
+    ),
+    Curated(
+        "14682335-957b-422a-af9a-cf97e2c7f639",
+        "Escalated, a false positive",
+        "Claude, answered through a Claude Code session, recommended escalating this "
+        "gather-scatter alert at confidence 0.55. Under strict truth it is a false positive, "
+        "though some of its transfers are labelled laundering.",
+        "claude-dev-sample",
+    ),
+    Curated(
+        "4e321be1-db7a-4e8b-90e2-323b973ce725",
+        "Escalated, a false positive",
+        "Claude, answered through a Claude Code session, recommended escalating this fan-in "
+        "alert at confidence 0.55. Under strict truth it is a false positive, though some of "
+        "its transfers are labelled laundering.",
+        "claude-dev-sample",
+    ),
+    Curated(
+        "0844eac5-58a5-4f9c-8f85-1a59528b6ed1",
+        "False positive, cleared",
+        "Claude, answered through a Claude Code session, recommended closing this fan-out "
+        "alert at confidence 0.15. The ground truth labels it a false positive, so the "
+        "recommendation was right.",
+        "claude-dev-sample",
+    ),
+    Curated(
+        "9a1e9405-a43c-4939-84ea-a8405e56c9ea",
+        "False positive, cleared",
+        "Claude, answered through a Claude Code session, recommended closing this "
+        "gather-scatter alert at confidence 0.15. The ground truth labels it a false "
+        "positive, so the recommendation was right.",
+        "claude-dev-sample",
     ),
 )
 FEATURED = "f7eb0d02-e996-4921-9278-1762e0e5ed03"
@@ -314,6 +379,40 @@ def showcase_items(engine: Engine, run_ids: Iterable[str]) -> dict[str, Showcase
             teaser=teaser(r.status, r.reason, recommendation, r.tool_steps),
         )
     return items
+
+
+def model_badge(model: str) -> tuple[str | None, str]:
+    """Tag and readable label from a recorded model string. Only models seen in the data are
+    mapped; anything else gets no tag and its own recorded name, never a guess."""
+    lowered = model.lower()
+    if "nemotron" in lowered:
+        return "nemotron", "Nemotron 3 Ultra"
+    if lowered.startswith("claude"):
+        if "haiku" in lowered:
+            return "claude", "Claude Haiku"
+        return "claude", "Claude"
+    return None, model.split("/")[-1].removesuffix(":free")
+
+
+def review_models(engine: Engine, run_ids: Iterable[str]) -> dict[str, str]:
+    """The recorded model of each run's checker review, for runs that have one."""
+    stmt = select(AgentReview.run_id, AgentReview.model).where(
+        AgentReview.run_id.in_(list(run_ids))
+    )
+    with engine.connect() as conn:
+        return {r.run_id: r.model for r in conn.execute(stmt).all()}
+
+
+def badge_fields(model: str, reviewer_model: str | None) -> dict[str, Any]:
+    """Badge fields for a run card, from recorded data only. reviewer_label is left out when
+    there is no review or its recorded model is not one we can name."""
+    tag, label = model_badge(model)
+    out: dict[str, Any] = {"model_tag": tag, "model_label": label}
+    if reviewer_model is not None:
+        reviewer_tag, reviewer_label = model_badge(reviewer_model)
+        if reviewer_tag is not None:
+            out["reviewer_label"] = reviewer_label
+    return out
 
 
 # ------------------------------------------------------------------ transfers on edges
@@ -731,6 +830,7 @@ def build_bundle(
     rulesets = {rid: check_run(facts.get(rid), rid, dev, held) for rid in ids}
 
     by_id = showcase_items(engine, ids)
+    reviewers = review_models(engine, ids)
     missing = [rid for rid in ids if rid not in by_id]
     if missing:
         raise ExportError(f"runs without stored steps: {', '.join(missing)}")
@@ -747,6 +847,7 @@ def build_bundle(
         if detail.tool_calls is None:
             raise ExportError(f"run {rid}: tool calls could not be read from {TRACE_FILE_NAME}")
         item = by_id[rid].model_dump(mode="json")
+        item.update(badge_fields(detail.model.model, reviewers.get(rid)))
         steps_body = steps_out(steps)
         known = lookup_transfers(
             tool_engine, graph_txn_ids(item["graph"]) | graph_txn_ids(steps_body["graph"])

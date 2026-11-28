@@ -3,7 +3,7 @@
 
 import type { Provenance, RunEffort } from "../../../lib/bundle-types";
 import { formatUsd } from "../../../lib/format";
-import { modelLabel } from "../../../lib/replay";
+import { isRelay, modelLabel } from "../../../lib/replay";
 import styles from "./provenance.module.css";
 
 function day(iso: string | null | undefined): string | null {
@@ -28,7 +28,8 @@ export function ProvenanceStrip({
 }) {
   const totals = effort?.totals ?? null;
   const recorded = day(provenance.recorded_at);
-  const cost = costText(totals?.cost_usd, provenance.model);
+  const relay = isRelay(provenance.provider);
+  const cost = relay ? "not measured" : costText(totals?.cost_usd, provenance.model);
   const tokens =
     totals && totals.tokens_in !== undefined && totals.tokens_out !== undefined
       ? (totals.tokens_in + totals.tokens_out).toLocaleString("en-US")
@@ -67,19 +68,19 @@ export function ProvenanceStrip({
         )}
         {cost && (
           <div>
-            <dt>Cost</dt>
-            <dd>{cost}</dd>
+            <dt>{relay ? "Cost not measured" : "Cost"}</dt>
+            <dd>{relay ? "no figure recorded" : cost}</dd>
           </div>
         )}
         {tokens && (
           <div>
-            <dt>Tokens</dt>
+            <dt>{relay ? "Tokens (estimate)" : "Tokens"}</dt>
             <dd>{tokens}</dd>
           </div>
         )}
         {latency && (
           <div>
-            <dt>Model time</dt>
+            <dt>{relay ? "Time (includes the helper agent's thinking)" : "Model time"}</dt>
             <dd>{latency}</dd>
           </div>
         )}

@@ -92,3 +92,4 @@ Optional later: ruleset v2 that tunes the noisy fan-out and gather-scatter detec
 ## Future hardening (deferred)
 - Give the MCP tools their own read-only Postgres role that can select only from transactions, accounts, alerts and alert_transactions. It would make the labels guard hold at the database level too. It needs a new connection string, so it is deferred. Until then the guard is code, a runtime SQL check and tests (docs/plans/mcp-tools.md).
 - 2026-11-28: Added the Nemotron plus Claude Haiku checker run (20261128T155109Z-f2dafd) to the results bundle and the Models compared table. See decision 0011 addendum.
+- 2026-11-28: Added 8 Claude dev replays (story claude-dev-sample), model badges from recorded run data, a /watch legend, and a visual polish pass on the public pages. See decision 0011 addendum.

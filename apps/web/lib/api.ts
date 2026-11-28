@@ -469,6 +469,10 @@ export interface ShowcaseItem {
   alert: AlertCard;
   graph: FlowGraph;
   teaser: string;
+  /** Recorded badge fields, written by the bundle export; absent in API mode. */
+  model_tag?: string | null;
+  model_label?: string | null;
+  reviewer_label?: string | null;
 }
 
 export interface ShowcasePage {
