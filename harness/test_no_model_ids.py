@@ -16,6 +16,10 @@ MODEL_ID = re.compile(
 )
 
 
+# A showcase story id that merely starts like a model id.
+NOT_MODEL_IDS = ("claude-dev-sample",)
+
+
 def _is_test_file(path: Path) -> bool:
     return path.name.startswith("test_") or path.name == "conftest.py"
 
@@ -33,7 +37,10 @@ def test_no_model_ids_in_code() -> None:
         if _is_test_file(path) or SKIP_DIRS.intersection(path.parts):
             continue
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if MODEL_ID.search(line):
+            cleaned = line
+            for allowed in NOT_MODEL_IDS:
+                cleaned = cleaned.replace(allowed, "")
+            if MODEL_ID.search(cleaned):
                 offenders.append(f"{path.relative_to(ROOT)}:{n}: {line.strip()}")
     assert not offenders, "model ids found outside config/:\n" + "\n".join(offenders)
 

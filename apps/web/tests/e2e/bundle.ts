@@ -79,3 +79,16 @@ export function modelRuns(): { runs: ModelRunFile[]; planned: string[] } {
     planned: (body.planned_models ?? []).filter((m) => m.status === "planned").map((m) => m.label),
   };
 }
+
+export interface RunCard {
+  run_id: string;
+  model_tag?: string | null;
+  model_label?: string | null;
+  reviewer_label?: string | null;
+}
+
+/** The run cards in the committed showcase.json, in curated order. */
+export function runCards(): RunCard[] {
+  const file = path.join(process.cwd(), "content", "showcase", "v1", "showcase.json");
+  return JSON.parse(readFileSync(file, "utf8")) as RunCard[];
+}

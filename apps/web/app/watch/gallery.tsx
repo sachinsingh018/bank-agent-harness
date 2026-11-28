@@ -18,6 +18,7 @@ import {
   type OutcomeKey,
 } from "../../lib/replay";
 import { FlowDiagram } from "../_ui/flow";
+import { ModelBadge } from "../_ui/model-badge";
 
 function toPattern(value: string | null): string | null {
   return PATTERNS.some((p) => p.key === value) ? value : null;
@@ -86,6 +87,7 @@ function CaseCard({ item }: { item: ShowcaseItem }) {
           />
         </span>
         <span className="card-body">
+          <ModelBadge fields={item} />
           <span className="card-pattern condensed">{pattern}</span>
           <span className="card-detector">
             {item.alert.detector_label ?? "A monitoring rule raised this alert."}
@@ -96,7 +98,7 @@ function CaseCard({ item }: { item: ShowcaseItem }) {
           </span>
           <span className="card-teaser">{item.teaser}</span>
           <span className="card-meta meta">
-            {item.alert.alert_id} · {modelLabel(item.model)}
+            {item.alert.alert_id}{item.model_label ? "" : ` · ${modelLabel(item.model)}`}
           </span>
         </span>
       </Link>

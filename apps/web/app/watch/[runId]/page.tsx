@@ -6,13 +6,14 @@ import { Suspense, type ReactNode } from "react";
 import type { RunDetail, RunSteps } from "../../../lib/api";
 import { getBundleRun } from "../../../lib/bundle";
 import type { BundleRun } from "../../../lib/bundle-types";
-import { getRun, getRunSteps, listBundleRunIds } from "../../../lib/data";
+import { getRun, getRunSteps, getShowcase, listBundleRunIds } from "../../../lib/data";
 import { loadErrorText } from "../../../lib/errors";
 import { isValidRunId } from "../../../lib/flags";
 import { pageMeta, runDescription, runTitle, SITE_DESCRIPTION } from "../../../lib/meta";
 import { formatSeconds, formatUsd } from "../../../lib/format";
-import { modelLabel, patternLabel } from "../../../lib/replay";
+import { isRelay, modelLabel, patternLabel } from "../../../lib/replay";
 import { isBundleMode } from "../../../lib/source";
+import { ModelBadge, type BadgeFields } from "../../_ui/model-badge";
 import { CaseFileView } from "./case-file-view";
 import { ProvenanceStrip } from "./provenance";
 import { Replay, StepFromUrl, type ReviewSummary } from "./replay";
@@ -52,6 +53,15 @@ export const generateStaticParams = isBundleMode() ? bundleParams : undefined;
 async function liveCase(runId: string): Promise<RunDetail | null> {
   try {
     return await getRun(runId);
+  } catch {
+    return null;
+  }
+}
+
+/** The recorded badge fields of a run, from its showcase card; null when there are none. */
+async function badgeOf(runId: string): Promise<BadgeFields | null> {
+  try {
+    return (await getShowcase()).items.find((i) => i.run_id === runId) ?? null;
   } catch {
     return null;
   }
@@ -105,7 +115,8 @@ export default async function WatchRun({ params }: { params: Promise<{ runId: st
 
   const provenance = recorded?.provenance ?? null;
   const effort = recorded?.effort ?? null;
-  const caseFile: ReactNode = detail ? <CaseFileView run={detail} /> : undefined;
+  const badge = await badgeOf(runId);
+  const caseFile: ReactNode = detail ? <CaseFileView run={detail} badge={badge} /> : undefined;
   const props = { run, caseLink, caseFile, effort, review: reviewOf(detail, run) };
 
   return (
@@ -114,6 +125,11 @@ export default async function WatchRun({ params }: { params: Promise<{ runId: st
         <Link href="/watch">Case library</Link>
       </p>
       <header className="watch-head">
+        {badge?.model_label && (
+          <p className="watch-badge">
+            <ModelBadge fields={badge} />
+          </p>
+        )}
         <p className="eyebrow">
           {patternLabel(run.alert.detector)} alert {run.alert.alert_id}
         </p>
@@ -123,7 +139,7 @@ export default async function WatchRun({ params }: { params: Promise<{ runId: st
         <p className="meta">
           Investigated by {modelLabel(run.model)} in {duration(run.wall_ms)} with{" "}
           {run.tool_steps} tool call{run.tool_steps === 1 ? "" : "s"}.
-          {provenance ? "" : ` Model cost ${formatUsd(run.cost_usd)}.`} Press play, or step
+          {provenance ? "" : isRelay(run.model.provider) ? " Cost not measured." : ` Model cost ${formatUsd(run.cost_usd)}.`} Press play, or step
           through with the arrow keys.
         </p>
       </header>

@@ -333,7 +333,10 @@ export default async function ResultsPage() {
                 </p>
               )}
               {models.planned.length > 0 && (
-                <p className="prose meta">Planned: {models.planned.join(", ")}</p>
+                <p className="prose meta">
+                  {models.planned.join(", ")}: tried separately by the author, results not
+                  included in this dataset.
+                </p>
               )}
             </section>
           )}

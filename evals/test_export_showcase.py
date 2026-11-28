@@ -487,8 +487,32 @@ def test_write_bundle_removes_only_stale_runs(tmp_path: Path) -> None:
 
 def test_curated_table_matches_the_plan() -> None:
     ids = [c.run_id for c in ex.CURATED]
-    assert len(ids) == 8 == len(set(ids)) and ex.FEATURED == ids[0]
+    assert len(ids) == 16 == len(set(ids)) and ex.FEATURED == ids[0]
     stories = {s.id: [c.run_id for c in ex.CURATED if c.story == s.id] for s in ex.STORIES}
     assert stories["prompt-versions"] == ids[:4] and stories["other-detectors"] == ids[4:6]
+    assert stories["claude-dev-sample"] == ids[8:]
     for c in ex.CURATED:
         assert not any(d in c.caption for d in DASHES)
+
+
+def test_model_badge_maps_only_recorded_models() -> None:
+    assert ex.model_badge("nvidia/nemotron-3-ultra-550b-a55b:free") == (
+        "nemotron",
+        "Nemotron 3 Ultra",
+    )
+    assert ex.model_badge("claude-code-session") == ("claude", "Claude")
+    assert ex.model_badge("claude-haiku-via-claude-code") == ("claude", "Claude Haiku")
+    # An unknown model gets no tag, and never a DeepSeek or other guessed tag.
+    assert ex.model_badge("deepseek/deepseek-v4") == (None, "deepseek-v4")
+    assert ex.model_badge("inclusionai/ling-3.2-flash:free") == (None, "ling-3.2-flash")
+
+
+def test_badge_fields_reviewer_label_only_when_known() -> None:
+    plain = ex.badge_fields("claude-code-session", None)
+    assert plain == {"model_tag": "claude", "model_label": "Claude"}
+    checked = ex.badge_fields(
+        "nvidia/nemotron-3-ultra-550b-a55b:free", "claude-haiku-via-claude-code"
+    )
+    assert checked["reviewer_label"] == "Claude Haiku"
+    unknown = ex.badge_fields("claude-code-session", "inclusionai/ling-3.2-flash:free")
+    assert "reviewer_label" not in unknown

@@ -17,6 +17,7 @@ import {
   type CitedAmount,
   type Claim,
 } from "../../lib/format";
+import { isRelay } from "../../lib/replay";
 import { CheckResult, Meter, ReviewerWord } from "./marks";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -280,14 +281,14 @@ export function RunSection({ run }: { run: RunDetail }) {
         <dd>{run.prompt.version}</dd>
         <dt>Tool steps</dt>
         <dd>{run.tool_steps}</dd>
-        <dt>Tokens</dt>
+        <dt>{isRelay(run.model.provider) ? "Tokens (estimate)" : "Tokens"}</dt>
         <dd>
           {run.totals.input_tokens.toLocaleString("en-US")} in,{" "}
           {run.totals.output_tokens.toLocaleString("en-US")} out
         </dd>
-        <dt>Cost</dt>
-        <dd>{formatUsd(run.cost_usd)}</dd>
-        <dt>Time</dt>
+        <dt>{isRelay(run.model.provider) ? "Cost not measured" : "Cost"}</dt>
+        <dd>{isRelay(run.model.provider) ? "no figure recorded" : formatUsd(run.cost_usd)}</dd>
+        <dt>{isRelay(run.model.provider) ? "Time (includes the helper agent's thinking)" : "Time"}</dt>
         <dd>{formatSeconds(run.wall_ms)}</dd>
         <dt>Recorded</dt>
         <dd>{formatTime(run.created_at)}</dd>

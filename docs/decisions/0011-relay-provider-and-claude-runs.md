@@ -31,3 +31,11 @@
 **Setup:** Commit f1d00f9 added the `claude-haiku-session` profile and `--reviewer-max-wall-seconds`. Concurrency 10, reviewer wall clock 900 s. The first attempt was stopped after about 36 tool calls and restarted with higher concurrency under a new relay run id. One helper made a stray Claude Docs guide call that had no effect on any answer.
 
 **Limits, stated on the site:** It is the same alerts, model and prompt as the first Nemotron run, so the difference includes ordinary run to run variation. Token counts are estimates and cost is not measured. The helpers were told to use only the harness tools, an instruction and not a block. Every case the checker rejects goes to an analyst, so recall rose but most cases went to review.
+
+## Addendum, 2026-11-28: model badges and more Claude replays
+
+**What:** Each run card in `showcase.json` now carries `model_tag` (nemotron, claude or null), `model_label` and, when the run has a recorded checker review whose model we can name, `reviewer_label`. They come only from the recorded `agent_runs.model` and `agent_reviews.model`. An unknown model gets no tag and a neutral badge; an unknown reviewer model is left out. The site shows a text badge with an abstract mark (not a logo) in the gallery, above each replay and in the case file header.
+- Eight more replays from the 27 Claude dev sample runs (story "claude-dev-sample"): 2 true positives escalated, 1 true positive closed (a miss), 3 escalated false positives, 2 false positives cleared. Held-out alerts are still never replays. No run had a retry or verifier failure, so none is shown.
+- DeepSeek has run nothing, so it has no badge. /watch and /results say only that it was tried separately by the author and its results are not in this dataset.
+- AL-0679023ed0bc, one of the new cases, had been seen in project notes (see above).
+- `harness/test_no_model_ids.py` allows the story id `claude-dev-sample`, which only starts like a model id.
