@@ -101,6 +101,12 @@ function ModelTable({ runs, caption }: { runs: ModelRunView[]; caption: string }
             <tr key={`${r.kind}-${r.evalRunId ?? r.label}`}>
               <th scope="row">
                 <span className={styles.tag}>{r.tag}</span> {r.label}
+                {r.checker && (
+                  <>
+                    {" "}
+                    <span className={styles.tag}>Checker: {r.checker}</span>
+                  </>
+                )}
               </th>
               <td className="num">
                 {r.early.agent.falseClosed} of {r.early.agent.falseTotal}
@@ -320,6 +326,12 @@ export default async function ResultsPage() {
               {[...models.heldout, ...models.devSample].map((r) => (
                 <RunNotes key={`${r.kind}-${r.evalRunId ?? r.label}`} run={r} />
               ))}
+              {models.heldout.some((r) => r.checker) && (
+                <p className="prose meta">
+                  Where a checker was on, every case it rejected went to an analyst. That raised
+                  recall but sent most cases to review.
+                </p>
+              )}
               {models.planned.length > 0 && (
                 <p className="prose meta">Planned: {models.planned.join(", ")}</p>
               )}

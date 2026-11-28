@@ -39,6 +39,7 @@ export interface ModelRunFile {
   label: string;
   kind: string;
   notes: string[];
+  reviewer?: { label: string; reviewed?: number; rejected?: number };
   splits: { early: { n: number; counts: SplitCounts }; all: { n: number } };
   human_review: { count: number };
   grounding: { claims: number; grounded: number };

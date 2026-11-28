@@ -23,3 +23,11 @@
 - Wait for API credit: delays any second-model result with no benefit to the harness work.
 - Run a free OpenRouter model only: no stronger model to compare against.
 - Hide the caveats and label the runs as Claude Opus: misleading, so rejected.
+
+## Addendum, 2026-11-28: Nemotron with a Claude Haiku checker
+
+**What:** Eval run 20261128T155109Z-f2dafd is a second run of Nemotron 3 Ultra (free model, prompt v5) on the 73 held-out alerts, this time with the checker (reviewer agent, prompt v2, max 3 tool steps) on. The checker was Claude Haiku answering through a Claude Code session via the relay. It is the fourth entry in `model_runs`, tagged nemotron with label "Nemotron 3 Ultra with a Claude Haiku checker" and a `reviewer` block of checker counts. The /results table shows a "Checker: Claude Haiku" marker on that row.
+
+**Setup:** Commit f1d00f9 added the `claude-haiku-session` profile and `--reviewer-max-wall-seconds`. Concurrency 10, reviewer wall clock 900 s. The first attempt was stopped after about 36 tool calls and restarted with higher concurrency under a new relay run id. One helper made a stray Claude Docs guide call that had no effect on any answer.
+
+**Limits, stated on the site:** It is the same alerts, model and prompt as the first Nemotron run, so the difference includes ordinary run to run variation. Token counts are estimates and cost is not measured. The helpers were told to use only the harness tools, an instruction and not a block. Every case the checker rejects goes to an analyst, so recall rose but most cases went to review.

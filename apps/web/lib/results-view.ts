@@ -117,12 +117,21 @@ export interface ModelRunView {
   reviewCount: number | null;
   grounding: GroundingView | null;
   notes: string[];
+  /** Short checker name for the table marker, null when no checker was on. */
+  checker: string | null;
 }
 
 export interface ModelsView {
   heldout: ModelRunView[];
   devSample: ModelRunView[];
   planned: string[];
+}
+
+/** "Claude Haiku" from a reviewer label such as "Claude Haiku, answered through ...". */
+function checkerName(run: ModelRun): string | null {
+  const label = run.reviewer?.label;
+  if (typeof label !== "string" || label.trim() === "") return null;
+  return label.split(",")[0]?.trim() || null;
 }
 
 function modelRunView(run: ModelRun): ModelRunView | null {
@@ -140,6 +149,7 @@ function modelRunView(run: ModelRun): ModelRunView | null {
     reviewCount: humanReviewView(run)?.count ?? null,
     grounding: groundingView(run),
     notes: (run.notes ?? []).filter((n): n is string => typeof n === "string"),
+    checker: checkerName(run),
   };
 }
 

@@ -56,6 +56,7 @@ SCORE_PATH = Path("evals/runs/20261118T234719Z-cd5c6c/score.json")
 HELDOUT_SCORE_PATH = Path("evals/runs/20261120T032954Z-00b166/score.json")
 CLAUDE_HELDOUT_SCORE_PATH = Path("evals/runs/20261121T151107Z-5cdc9d/score.json")
 CLAUDE_DEV_SCORE_PATH = Path("evals/runs/20261121T152522Z-c3f54c/score.json")
+NEMOTRON_CHECKED_SCORE_PATH = Path("evals/runs/20261128T155109Z-f2dafd/score.json")
 RULES_BASELINE = Path("evals/baselines/aml_rules_v1.json")
 
 
@@ -153,6 +154,7 @@ class Sources:
     heldout_score: Path = HELDOUT_SCORE_PATH
     claude_heldout_score: Path = CLAUDE_HELDOUT_SCORE_PATH
     claude_dev_score: Path = CLAUDE_DEV_SCORE_PATH
+    nemotron_checked_score: Path = NEMOTRON_CHECKED_SCORE_PATH
     rules_baseline: Path = RULES_BASELINE
 
 
@@ -504,6 +506,67 @@ def _model_run(
     return {**_heldout(score), "tag": tag, "label": label, "kind": kind, "notes": notes}
 
 
+NEMOTRON_CHECKED_LABEL = "Nemotron 3 Ultra with a Claude Haiku checker"
+CHECKER_LABEL = "Claude Haiku, answered through a Claude Code session"
+
+
+def _checked_reviewer(score: dict[str, Any]) -> dict[str, Any]:
+    """Checker counts from score.json splits.all.review. A missing key is left out."""
+    review = score["splits"]["all"].get("review") or {}
+    closes = review.get("rejected_closes") or {}
+    out: dict[str, Any] = {"label": CHECKER_LABEL}
+    for key, value in (
+        ("reviewed", review.get("reviewed")),
+        ("approved", review.get("approved")),
+        ("rejected", review.get("rejected")),
+        ("rejected_closes_that_were_correct", closes.get("true_negative")),
+        ("rejected_closes_that_missed_a_real_case", closes.get("missed_positive")),
+    ):
+        if isinstance(value, int):
+            out[key] = value
+    return out
+
+
+def _checked_notes(reviewer: dict[str, Any]) -> list[str]:
+    notes = [
+        "This is a second run of the same 73 held-out alerts with the same model and prompt, "
+        "so the difference from the first Nemotron run includes ordinary run to run variation.",
+        "The checker was a Haiku helper agent in a Claude Code session. Token counts are "
+        "estimates and cost is not measured.",
+        "The helper agents were told to use only the harness tools. That is an instruction, "
+        "not a technical block.",
+    ]
+    rejected, reviewed = reviewer.get("rejected"), reviewer.get("reviewed")
+    if rejected is not None and reviewed is not None:
+        notes.append(
+            f"The checker rejected {rejected} of {reviewed} reviewed cases and every rejected "
+            "case goes to an analyst, so the analyst review rate is high."
+        )
+    missed = reviewer.get("rejected_closes_that_missed_a_real_case")
+    correct = reviewer.get("rejected_closes_that_were_correct")
+    if missed is not None and correct is not None:
+        notes.append(
+            f"The checker also sent back {missed} closes that were real cases the maker had "
+            f"missed, and {correct} closes that were correct."
+        )
+    return notes
+
+
+def _model_calls(path: Path) -> int | None:
+    """Recorded model calls in a run's results.jsonl, or None if the file is unusable."""
+    results = path.with_name("results.jsonl")
+    if not results.is_file():
+        return None
+    total = 0
+    try:
+        for line in results.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                total += len(json.loads(line)["trace"]["model_calls"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    return total
+
+
 def build_model_runs(sources: Sources) -> list[dict[str, Any]]:
     """Nemotron held-out, then Claude held-out and Claude dev sample. The Claude runs are
     optional: a missing file skips that entry. An unreadable one still raises ExportError."""
@@ -541,6 +604,25 @@ def build_model_runs(sources: Sources) -> list[dict[str, Any]]:
                     notes=[*CLAUDE_NOTES, _dev_note(dev)],
                 )
             )
+        if sources.nemotron_checked_score.is_file():
+            checked = _read_json(sources.nemotron_checked_score, "Nemotron checked score file")
+            reviewer = _checked_reviewer(checked)
+            notes = _checked_notes(reviewer)
+            calls = _model_calls(sources.nemotron_checked_score)
+            if calls is not None:
+                notes.append(
+                    f"The Nemotron request count for this run was {calls} recorded model calls."
+                )
+            entry = _model_run(
+                checked,
+                tag="nemotron",
+                label=NEMOTRON_CHECKED_LABEL,
+                kind="heldout",
+                notes=notes,
+            )
+            if len(reviewer) > 1:
+                entry["reviewer"] = reviewer
+            runs.insert(1, entry)
     except (KeyError, TypeError):
         raise ExportError("a model run score file is missing an expected field") from None
     return runs

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -372,6 +373,7 @@ def _claude_sources(tmp_path: Path, *, with_dev: bool = True) -> ex.Sources:
         heldout_score=base.heldout_score,
         claude_heldout_score=tmp_path / "claude_held.json",
         claude_dev_score=dev,
+        nemotron_checked_score=tmp_path / "none_checked.json",
         rules_baseline=base.rules_baseline,
     )
 
@@ -415,11 +417,41 @@ def test_model_runs_skip_missing_claude_files(tmp_path: Path) -> None:
             heldout_score=base.heldout_score,
             claude_heldout_score=tmp_path / "none1.json",
             claude_dev_score=tmp_path / "none2.json",
+            nemotron_checked_score=tmp_path / "none3.json",
             rules_baseline=base.rules_baseline,
         )
     )
     assert [r["tag"] for r in plain["model_runs"]] == ["nemotron"]
     assert plain["heldout"] == out["heldout"]
+
+
+def test_model_runs_checked_entry(tmp_path: Path) -> None:
+    sources = _claude_sources(tmp_path, with_dev=False)
+    score = json.loads((tmp_path / "held_score.json").read_text(encoding="utf-8"))
+    score["splits"]["all"]["review"] = {
+        "reviewed": 6,
+        "approved": 2,
+        "rejected": 4,
+        "rejected_closes": {"true_negative": 3, "missed_positive": 1},
+    }
+    checked = tmp_path / "checked.json"
+    checked.write_text(json.dumps(score), encoding="utf-8")
+    out = ex.build_results(replace(sources, nemotron_checked_score=checked))
+    runs = out["model_runs"]
+    assert [r["label"] for r in runs][:2] == [ex.NEMOTRON_LABEL, ex.NEMOTRON_CHECKED_LABEL]
+    entry = runs[1]
+    assert entry["tag"] == "nemotron" and entry["kind"] == "heldout"
+    assert entry["reviewer"] == {
+        "label": ex.CHECKER_LABEL,
+        "reviewed": 6,
+        "approved": 2,
+        "rejected": 4,
+        "rejected_closes_that_were_correct": 3,
+        "rejected_closes_that_missed_a_real_case": 1,
+    }
+    joined = " ".join(entry["notes"])
+    assert "rejected 4 of 6 reviewed cases" in joined and "3 closes that were correct" in joined
+    assert not any(d in json.dumps(out) for d in DASHES)
 
 
 def test_results_refuses_missing_heldout_score(tmp_path: Path) -> None:

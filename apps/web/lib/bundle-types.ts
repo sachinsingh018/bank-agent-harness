@@ -132,6 +132,17 @@ export interface ModelRun extends HeldoutResults {
   /** "heldout" or "dev_sample". */
   kind?: string | null;
   notes?: string[] | null;
+  /** Present when a checker (reviewer agent) was on for this run. */
+  reviewer?: ModelRunReviewer | null;
+}
+
+export interface ModelRunReviewer {
+  label?: string | null;
+  reviewed?: number | null;
+  approved?: number | null;
+  rejected?: number | null;
+  rejected_closes_that_were_correct?: number | null;
+  rejected_closes_that_missed_a_real_case?: number | null;
 }
 
 /** A model not run yet, listed so the page can say so. */

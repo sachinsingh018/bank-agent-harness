@@ -179,6 +179,17 @@ test("results compares models on the held-out alerts", async ({ page }) => {
     await expect(row).toContainText(`${c.real_closed} of ${c.real_total}`);
     await expect(row).toContainText(String(run.human_review.count));
     await expect(row).toContainText(`${run.grounding.grounded} of ${run.grounding.claims}`);
+    if (run.reviewer) {
+      await expect(row.locator("th")).toContainText(`Checker: ${run.reviewer.label.split(",")[0]}`);
+      await expect(section).toContainText("raised recall but sent most cases to review");
+      if (run.reviewer.rejected !== undefined && run.reviewer.reviewed !== undefined) {
+        await expect(section).toContainText(
+          `rejected ${run.reviewer.rejected} of ${run.reviewer.reviewed} reviewed cases`,
+        );
+      }
+    } else {
+      await expect(row.locator("th")).not.toContainText("Checker:");
+    }
   }
   for (const run of runs) {
     for (const note of run.notes) {
