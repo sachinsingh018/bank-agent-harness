@@ -110,3 +110,16 @@ input = "0"
 output = "0"
 cache_read = "0"
 cache_write = "0"
+
+# Same relay as above, but the answering helpers are Claude Haiku subagents of a Claude Code
+# session. Used as the checker (reviewer) next to a different maker model. Tokens are estimates.
+[profiles.claude-haiku-session]
+provider = "relay"
+model = "claude-haiku-via-claude-code"
+max_output_tokens = 16000
+
+[profiles.claude-haiku-session.prices]
+input = "0"
+output = "0"
+cache_read = "0"
+cache_write = "0"
