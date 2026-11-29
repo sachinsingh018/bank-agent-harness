@@ -585,8 +585,7 @@ def build_complete_event(
     raw_typology = findings.get("typology") if findings is not None else None
     raw_narrative = findings.get("narrative") if findings is not None else None
     claims = [
-        ClaimOut(statement=clean.text(c.statement), txn_ids=c.txn_ids)
-        for c in claims_of(findings)
+        ClaimOut(statement=clean.text(c.statement), txn_ids=c.txn_ids) for c in claims_of(findings)
     ]
     return CompleteEvent(
         case_id=clean.text(result.case_id),

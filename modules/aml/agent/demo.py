@@ -70,9 +70,7 @@ async def _finish_early_tool_failure(
 ) -> CaseResult:
     """Build, trace, flush, and optionally record a fail-fast tool_failure before run_case."""
     failed = apply_review(
-        human_review_without_run(
-            alert_id, AML_SPEC.name, "tool_failure", error_class=error_class
-        ),
+        human_review_without_run(alert_id, AML_SPEC.name, "tool_failure", error_class=error_class),
         None,
         review,
     )

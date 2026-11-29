@@ -100,8 +100,8 @@ def _quota_client(
         heartbeat_seconds=0.05,
     )
     overrides: dict[Any, Any] = {
-        live.get_live_tools_provider: lambda: (lambda: active_tools),
-        live.get_live_lookup_provider: lambda: (lambda: _FakeLookup),
+        live.get_live_tools_provider: lambda: lambda: active_tools,
+        live.get_live_lookup_provider: lambda: lambda: _FakeLookup,
         live.get_live_run_options: lambda: options,
         live.get_live_quota_config: lambda: cfg,
         live.get_live_quota_store: lambda: active_store,
@@ -769,10 +769,7 @@ def test_verify_turnstile_unit_cases() -> None:
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(_ok_handler)) as ok_client:
             assert (
-                await verify_turnstile(
-                    "tok-ok", "sec-1", "203.0.113.5", client=ok_client
-                )
-                is True
+                await verify_turnstile("tok-ok", "sec-1", "203.0.113.5", client=ok_client) is True
             )
 
         def _fail_handler(request: httpx.Request) -> httpx.Response:

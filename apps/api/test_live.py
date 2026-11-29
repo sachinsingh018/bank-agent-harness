@@ -247,8 +247,8 @@ def _live_client(
     quota_store = MemoryQuotaStore()
     concurrency = ConcurrencyGuard(quota_config.max_concurrent)
     overrides: dict[Any, Any] = {
-        live.get_live_tools_provider: lambda: (lambda: tools),
-        live.get_live_lookup_provider: lambda: (lambda: _FakeLookup),
+        live.get_live_tools_provider: lambda: lambda: tools,
+        live.get_live_lookup_provider: lambda: lambda: _FakeLookup,
         live.get_live_run_options: lambda: options,
         live.get_live_quota_config: lambda: quota_config,
         live.get_live_quota_store: lambda: quota_store,
