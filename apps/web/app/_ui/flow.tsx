@@ -277,15 +277,40 @@ export function FlowDiagram({
             <g key={n.id} className={classes} transform={`translate(${round(n.x)} ${round(n.y)})`}>
               <title>{`Account ${shortAccount(n)}, ${ROLE_WORDS[n.role]}`}</title>
               <circle r={radius(n, variant)} />
-              {variant === "board" && n.role === "anchor" && (
-                <text y={-radius(n, variant) - 3} textAnchor="middle">
-                  {shortAccount(n)}
-                </text>
-              )}
             </g>
           );
         })}
       </g>
+      {variant === "board" && (
+        <g className="flow-labels" aria-hidden="true">
+          {nodes
+            .filter((n) => n.role === "anchor")
+            .map((n) => {
+              const text = shortAccount(n);
+              const pillWidth = Math.max(40, text.length * 4.35 + 12);
+              const pillHeight = 12;
+              const yOffset = n.y > 45 ? -radius(n, variant) - pillHeight - 5 : radius(n, variant) + 5;
+              return (
+                <g
+                  key={`label-${n.id}`}
+                  className="flow-label"
+                  transform={`translate(${round(n.x)} ${round(n.y + yOffset)})`}
+                >
+                  <rect
+                    x={round(-pillWidth / 2)}
+                    y="0"
+                    width={round(pillWidth)}
+                    height={round(pillHeight)}
+                    rx="3"
+                  />
+                  <text y="7.9" textAnchor="middle">
+                    {text}
+                  </text>
+                </g>
+              );
+            })}
+        </g>
+      )}
     </svg>
   );
 }

@@ -9,13 +9,15 @@ const LINKEDIN = "https://www.linkedin.com/in/sac108";
 export function Contact() {
   return (
     <section className={styles.contact} aria-labelledby="contact-title">
-      <h2 id="contact-title" className={styles.title}>
-        Get in touch
-      </h2>
-      <p className={styles.text}>
-        Questions about how this was built, or a role you think fits? Email me or message me on
-        LinkedIn.
-      </p>
+      <div>
+        <h2 id="contact-title" className={styles.title}>
+          Get in touch
+        </h2>
+        <p className={styles.text}>
+          Questions about how this was built, or a role you think fits? Email me or message me on
+          LinkedIn.
+        </p>
+      </div>
       <p className={styles.actions}>
         <a href={EMAIL} className="button-link primary">
           Email me

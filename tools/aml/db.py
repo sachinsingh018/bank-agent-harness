@@ -372,15 +372,20 @@ class StatementRecorder:
 # ----------------------------------------------------------------- connections
 
 
-def build_tool_engine(url: str) -> Engine:
+def build_tool_engine(
+    url: str,
+    *,
+    pool_size: int = 2,
+    max_overflow: int = 0,
+) -> Engine:
     """Guarded engine for a given URL. Errors are generic so a URL can never leak."""
     try:
         engine = create_engine(
             url,
             echo=False,
             hide_parameters=True,
-            pool_size=2,
-            max_overflow=0,
+            pool_size=pool_size,
+            max_overflow=max_overflow,
         )
     except Exception:
         raise DatabaseConnectionError("Invalid database URL (details hidden)") from None

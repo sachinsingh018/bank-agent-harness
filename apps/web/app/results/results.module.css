@@ -1,17 +1,43 @@
-/* Results page: count pairs, review reasons and the separately labelled rules context. */
+/* Performance page: full-width editorial dashboard with elevated stat cards, clean model
+ * comparison badges, and two-column methodology/context cards. */
+
+.header {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 1.5rem;
+}
+
+.sectionCard {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
+  padding: 1.5rem 1.65rem;
+  margin: 1.35rem 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.sectionCard > h2:first-child {
+  margin-top: 0;
+}
 
 .pair {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 1rem 2.5rem;
-  align-items: start;
-  margin: 1rem 0 0.5rem;
-  max-width: 52rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
+  align-items: stretch;
+  margin: 1.15rem 0 1.25rem;
 }
 
 .count {
-  border-top: 1px solid var(--ink);
-  padding-top: 0.6rem;
+  background: var(--surface-subtle);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--intaglio);
+  border-radius: var(--radius-panel);
+  padding: 1rem 1.15rem;
+}
+
+.countMiss {
+  border-top-color: var(--brick);
 }
 
 .figure {
@@ -21,7 +47,7 @@
 }
 
 .big {
-  font-size: 2.25rem;
+  font-size: 2.5rem;
   font-weight: 700;
   line-height: 1;
   color: var(--intaglio);
@@ -31,13 +57,31 @@
   color: var(--brick);
 }
 
+.twoCol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.subCard {
+  background: var(--surface-subtle);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  padding: 1rem 1.15rem;
+}
+
+.subCard h3 {
+  margin-top: 0;
+}
+
 .table {
-  max-width: 52rem;
+  width: 100%;
 }
 
 .table tbody th {
   white-space: normal;
-  min-width: 7rem;
+  min-width: 12rem;
   color: var(--ink);
   font-size: var(--size-body);
   font-weight: 600;
@@ -48,72 +92,129 @@
   vertical-align: bottom;
 }
 
-@media (max-width: 36rem) {
-  .table th,
-  .table td {
-    padding-right: 0.5rem;
-  }
+.modelCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.14rem 0.55rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.checkerTag {
+  color: var(--steel);
 }
 
 .reasons {
   list-style: none;
-  margin: 0.5rem 0;
+  margin: 0.5rem 0 0;
   padding: 0;
-  max-width: var(--prose);
 }
 
 .reasons li {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr);
   align-items: baseline;
-  padding: 0.3rem 0;
+  padding: 0.35rem 0;
   border-bottom: 1px solid var(--rule);
+  font-size: 0.9rem;
+}
+
+.reasons li:last-child {
+  border-bottom: none;
 }
 
 .reasonCount {
-  font-size: var(--size-subhead);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--brick);
   text-align: right;
   padding-right: 0.75rem;
 }
 
-.notes li {
-  margin: 0 0 0.35rem;
+.notesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 1rem;
+  margin-top: 0.75rem;
 }
 
-.context {
-  margin-top: 2rem;
-  padding: 0.25rem 1rem 0.75rem;
-  border-left: 3px double var(--steel);
+.noteCard {
+  background: var(--surface-subtle);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  padding: 0.9rem 1.05rem;
 }
 
-.context h2 {
-  margin-top: 0.5rem;
-}
-
-@media (max-width: 52rem) {
-  .pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.models {
-  max-width: 52rem;
-}
-
-.tag {
-  display: inline-block;
-  margin-right: 0.4rem;
-  padding: 0.05rem 0.45rem;
-  border: 1px solid var(--ink);
-  font-size: var(--size-meta);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
+.noteCard h4 {
+  margin: 0 0 0.45rem;
+  font-size: 0.92rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.45rem;
 }
 
 .runNotes {
-  margin: 0.25rem 0 1rem;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--steel);
+}
+
+.notes li {
+  margin: 0 0 0.45rem;
+}
+
+.context {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--steel);
+  border-radius: var(--radius-card);
+  padding: 1.25rem 1.45rem;
+  margin: 1.35rem 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.context h2 {
+  margin-top: 0;
+}
+
+@media (max-width: 56rem) {
+  .pair,
+  .twoCol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sectionCard {
+    padding: 1.15rem 1rem;
+  }
+}
+
+@media (max-width: 36rem) {
+  .table th,
+  .table td {
+    padding-right: 0.55rem;
+  }
 }

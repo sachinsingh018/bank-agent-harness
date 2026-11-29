@@ -253,6 +253,11 @@ PER_FILE_FROM_IMPORTS: dict[str, dict[str, set[str]]] = {
     },
     # The ONE file that may import the MCP launch parameters type.
     "aml/launch.py": {"mcp": {"StdioServerParameters"}},
+    # In-process read-only session reusing the harness ToolSpec and ToolOutcome models only.
+    "aml/inprocess.py": {
+        "harness.mcp_client": {"OutcomeCode", "ToolErrorPayload", "ToolOutcome"},
+        "harness.models.types": {"ToolSpec"},
+    },
 }
 # Plain "import x" of a denied standard library module, allowed for one file only.
 PER_FILE_PLAIN_IMPORTS: dict[str, set[str]] = {"aml/launch.py": {"sys"}}

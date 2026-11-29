@@ -43,12 +43,12 @@ import asyncio
 import hashlib
 import json
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ValidationError
 
@@ -190,6 +190,19 @@ class _Finish(Exception):
         self.verifier_results = verifier_results or []
 
 
+_InvestigationKind = Literal["parse_error", "cached", "same_turn_repeat", "live"]
+
+
+@dataclass(frozen=True)
+class _PlannedInvestigation:
+    pos: int
+    call: ToolCallBlock
+    kind: _InvestigationKind
+    arguments: dict[str, Any]
+    repairs: list[str]
+    cache_key: tuple[str, str] | None
+
+
 @dataclass
 class _Run:
     case_id: str
@@ -204,6 +217,7 @@ class _Run:
     keep_tool_content: bool
     lessons: tuple[Lesson, ...] = ()
     tracer: RunTracer = NOOP_RUN
+    initial_seen_txn_ids: Iterable[int] = ()
     started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     start: float = 0.0
     messages: list[Message] = field(default_factory=list)
@@ -220,6 +234,9 @@ class _Run:
     error_class: str | None = None
     submission_repairs: list[str] = field(default_factory=list)
     lesson_ids: list[int] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.seen.update(self.initial_seen_txn_ids)
 
     # ---- the loop -------------------------------------------------------------------------
 
@@ -329,11 +346,61 @@ class _Run:
         submits = [c for c in calls if c.name == submit_name]
         if self.steps + len(investigation) > self.limits.max_tool_steps:
             raise _Finish("limit_steps")  # none of this turn's calls run
+        # Plan investigation calls in turn order so distinct uncached read-only calls run
+        # concurrently while keeping deterministic step numbering, dedup and call-order results.
+        planned: list[_PlannedInvestigation] = []
+        live_specs: list[tuple[tuple[str, str], str, dict[str, Any]]] = []
+        pending_keys: set[tuple[str, str]] = set()
+        for pos, call in enumerate(calls):
+            if call.name == submit_name:
+                continue
+            if call.parse_error is not None:
+                planned.append(
+                    _PlannedInvestigation(
+                        pos=pos,
+                        call=call,
+                        kind="parse_error",
+                        arguments=call.arguments,
+                        repairs=[],
+                        cache_key=None,
+                    )
+                )
+                continue
+            arguments, repairs = self._repair(call)
+            key = (call.name, json.dumps(arguments, sort_keys=True))
+            if key in self.cache:
+                kind: _InvestigationKind = "cached"
+            elif key in pending_keys:
+                kind = "same_turn_repeat"
+            else:
+                kind = "live"
+                pending_keys.add(key)
+                live_specs.append((key, call.name, arguments))
+            planned.append(
+                _PlannedInvestigation(
+                    pos=pos,
+                    call=call,
+                    kind=kind,
+                    arguments=arguments,
+                    repairs=repairs,
+                    cache_key=key,
+                )
+            )
+        live_outcomes: dict[tuple[str, str], ToolOutcome] = {}
+        if len(live_specs) == 1:
+            key, name, arguments = live_specs[0]
+            live_outcomes[key] = await self.tools.call(name, arguments)
+        elif len(live_specs) > 1:
+            outcomes = await asyncio.gather(
+                *(self.tools.call(name, arguments) for _, name, arguments in live_specs)
+            )
+            live_outcomes = {
+                key: outcome for (key, _, _), outcome in zip(live_specs, outcomes, strict=True)
+            }
         # Results keyed by position in the turn, so they go back in call order.
         results: dict[int, ToolResultBlock] = {}
-        for pos, call in enumerate(calls):
-            if call.name != submit_name:
-                results[pos] = await self._investigate(call)
+        for item in planned:
+            results[item.pos] = self._finalize_investigation(item, live_outcomes)
         self._check_time()
         if submits:
             submit_blocks = iter(await self._submit(submits))
@@ -377,21 +444,24 @@ class _Run:
         if self.keep_tool_content:
             self.tool_results.append(ToolResultContent(index=index, content=content))
 
-    async def _investigate(self, call: ToolCallBlock) -> ToolResultBlock:
+    def _finalize_investigation(
+        self,
+        item: _PlannedInvestigation,
+        live_outcomes: dict[tuple[str, str], ToolOutcome],
+    ) -> ToolResultBlock:
         self.steps += 1
         step = self.steps
-        if call.parse_error is not None:
+        call = item.call
+        if item.kind == "parse_error":
             payload = ToolErrorPayload(code="invalid_argument", message=PARSE_ERROR_MESSAGE)
             content = payload.model_dump_json()
             self._record_tool(
                 call, step=step, content=content, ok=False, error_code="invalid_argument"
             )
             return ToolResultBlock(tool_call_id=call.id, content=content, is_error=True)
-        arguments, repairs = self._repair(call)
-        key = (call.name, json.dumps(arguments, sort_keys=True))
-        cached = self.cache.get(key)
-        if cached is not None:
-            first_content, ok, code = cached
+        assert item.cache_key is not None
+        if item.kind in ("cached", "same_turn_repeat"):
+            first_content, ok, code = self.cache[item.cache_key]
             content = REPEAT_NOTE + first_content
             self._record_tool(
                 call,
@@ -400,11 +470,11 @@ class _Run:
                 ok=ok,
                 error_code=code,
                 repeat=True,
-                arguments=arguments,
-                arg_repairs=repairs,
+                arguments=item.arguments,
+                arg_repairs=item.repairs,
             )
             return ToolResultBlock(tool_call_id=call.id, content=content, is_error=not ok)
-        outcome = await self.tools.call(call.name, arguments)
+        outcome = live_outcomes[item.cache_key]
         self._record_tool(
             call,
             step=step,
@@ -413,12 +483,12 @@ class _Run:
             error_code=outcome.error_code,
             duration_ms=outcome.duration_ms,
             truncated=outcome.truncated,
-            arguments=arguments,
-            arg_repairs=repairs,
+            arguments=item.arguments,
+            arg_repairs=item.repairs,
         )
         if outcome.session_dead:
             raise _Finish("tool_failure")
-        self.cache[key] = (outcome.content, outcome.ok, outcome.error_code)
+        self.cache[item.cache_key] = (outcome.content, outcome.ok, outcome.error_code)
         if outcome.ok:
             self.seen |= txn_ids_in_content(outcome.content)
         return ToolResultBlock(
@@ -587,6 +657,7 @@ async def run_agent(
     keep_tool_content: bool = True,
     lessons: Sequence[Lesson] = (),
     tracer: RunTracer = NOOP_RUN,
+    initial_seen_txn_ids: Iterable[int] = (),
 ) -> CaseResult:
     """Run one case. Returns proposed only for a valid submission that passes every verifier;
     every other ending is human_review with the partial trace.
@@ -594,7 +665,9 @@ async def run_agent(
     verify_context_factory returns the module's read-only lookup for VerifyContext. lessons,
     when not empty, are rendered through spec.lessons_template and added to the first user
     message; their ids go on the trace. tracer receives every model call, tool call and
-    verifier run (it is not ended here); its trace id goes on the trace."""
+    verifier run (it is not ended here); its trace id goes on the trace. initial_seen_txn_ids,
+    when supplied, seeds the set of transfer ids already shown to the agent (for example from a
+    prefetched read-only dossier)."""
     run = _Run(
         case_id=case_id,
         spec=spec,
@@ -608,5 +681,6 @@ async def run_agent(
         keep_tool_content=keep_tool_content,
         lessons=tuple(lessons),
         tracer=safe_run(tracer),
+        initial_seen_txn_ids=tuple(initial_seen_txn_ids),
     )
     return await run.run()

@@ -77,6 +77,14 @@ SCRUBBED_ENV = (
     "DATABASE_URL",
     "HARNESS_WRITE_DATABASE_URL",
     "TEST_DATABASE_URL",
+    "UPSTASH_REDIS_REST_TOKEN",
+    "KV_REST_API_TOKEN",
+    "KV_REST_API_READ_ONLY_TOKEN",
+    "KV_URL",
+    "REDIS_URL",
+    "TURNSTILE_SECRET_KEY",
+    "LIVE_IP_SALT",
+    "LIVE_VIP_CODES",
 )
 REDACTED = "[redacted]"
 URL_PATTERN = re.compile(r"[a-zA-Z][a-zA-Z0-9+.\-]*://\S+")

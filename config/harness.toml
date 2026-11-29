@@ -16,6 +16,19 @@ max_total_tokens = 300000
 max_wall_seconds = 300
 max_output_tokens_per_call = 16000
 
+# Tighter budgets for interactive live demo runs with prefetched case dossiers.
+[demo_limits]
+max_tool_steps = 4
+max_total_tokens = 35000
+max_wall_seconds = 35
+max_output_tokens_per_call = 2000
+
+[demo_reviewer]
+max_tool_steps = 1
+max_total_tokens = 25000
+max_wall_seconds = 20
+max_output_tokens_per_call = 8000
+
 # Langfuse tracing (harness/tracing.py). Only active when LANGFUSE_PUBLIC_KEY,
 # LANGFUSE_SECRET_KEY and LANGFUSE_HOST are set. Eval runs trace every case; routine runs
 # trace a deterministic share (hash of case id and run id) to stay within the free tier.

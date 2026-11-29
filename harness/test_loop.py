@@ -835,3 +835,82 @@ def test_tool_call_txn_ids_string_is_unpacked_before_the_session() -> None:
     assert record.arg_repairs == ["txn_ids"]
     assert record.arguments == {"txn_ids": [7, 8]}
     assert result.trace.tool_calls[-1].arg_repairs == []
+
+
+# ---- parallel execution and prefetched seen ids ------------------------------------------
+
+
+def test_initial_seen_txn_ids_seeds_seen_set() -> None:
+    adapter = ScriptedAdapter([tool_call_response([_submit(ids=[10, 20])])])
+    result = asyncio.run(
+        run_agent(
+            case_id="C-1",
+            spec=_spec(),
+            adapter=adapter,
+            profile=adapter.profile,
+            tools=FakeTools(),
+            limits=HarnessLimits(),
+            prompt=PROMPT,
+            verify_context_factory=lambda: None,
+            initial_seen_txn_ids=[20, 10, 10],
+        )
+    )
+    assert result.status == "proposed"
+    assert result.tool_steps == 0
+    assert result.trace.seen_txn_ids == [10, 20]
+
+
+def test_parallel_investigation_calls_run_concurrently_and_preserve_order() -> None:
+    both_entered = asyncio.Event()
+    active = 0
+    peak = 0
+
+    class ConcurrentTools(FakeTools):
+        async def call(self, name: str, arguments: dict[str, Any]) -> ToolOutcome:
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            if active >= 2:
+                both_entered.set()
+            await asyncio.wait_for(both_entered.wait(), timeout=2.0)
+            active -= 1
+            return await super().call(name, arguments)
+
+    script = [
+        tool_call_response([_call("other", id=3), _call("lookup", id=1)]),
+        tool_call_response([_submit(ids=[1, 3])], id_prefix="s"),
+    ]
+    result, adapter, _ = _run(script, tools=ConcurrentTools())
+    assert result.status == "proposed"
+    assert peak == 2
+    assert [(r.index, r.step, r.name) for r in result.trace.tool_calls[:2]] == [
+        (0, 1, "other"),
+        (1, 2, "lookup"),
+    ]
+    reply = adapter.requests[1].messages[-1]
+    assert [b.tool_call_id for b in reply.blocks if isinstance(b, ToolResultBlock)] == [
+        "call_0",
+        "call_1",
+    ]
+
+
+def test_same_turn_duplicate_investigation_call_deduplicated() -> None:
+    script = [
+        tool_call_response(
+            [_call("lookup", id=7), _call("other", id=8), _call("lookup", id=7)], id_prefix="a"
+        ),
+        tool_call_response([_submit(ids=[7, 8])], id_prefix="s"),
+    ]
+    result, adapter, fake = _run(script)
+    assert result.status == "proposed"
+    assert result.tool_steps == 3
+    assert len(fake.calls) == 2
+    records = result.trace.tool_calls[:3]
+    assert [(r.step, r.name, r.repeat) for r in records] == [
+        (1, "lookup", False),
+        (2, "other", False),
+        (3, "lookup", True),
+    ]
+    reply = adapter.requests[1].messages[-1]
+    blocks = [b for b in reply.blocks if isinstance(b, ToolResultBlock)]
+    assert blocks[2].content == REPEAT_NOTE + blocks[0].content

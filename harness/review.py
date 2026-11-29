@@ -28,7 +28,13 @@ from harness.models.config import ModelProfile
 from harness.models.types import ModelAdapter
 from harness.module_spec import VERDICT_FIELD, ModuleSpec, ReviewerSpec
 from harness.prompts import load_prompt
-from harness.trace import CaseResult, HumanReviewReason, ReviewOutcome, ReviewVerdict
+from harness.trace import (
+    FALLBACK_REVIEW_REASONS,
+    CaseResult,
+    HumanReviewReason,
+    ReviewOutcome,
+    ReviewVerdict,
+)
 from harness.tracing import NOOP_RUN, RunEnd, RunTracer, safe_run
 
 VERDICTS: tuple[ReviewVerdict, ...] = ("approve", "reject")
@@ -131,9 +137,19 @@ async def run_review(
     )
 
 
-def apply_review(maker: CaseResult, review: ReviewOutcome | None, required: bool) -> CaseResult:
+def apply_review(
+    maker: CaseResult,
+    review: ReviewOutcome | None,
+    required: bool,
+    *,
+    fallback_on_error: bool = False,
+) -> CaseResult:
     """The case result after review. Totals, cost and wall time include the checker; the
-    findings and verifier results stay the maker's."""
+    findings and verifier results stay the maker's.
+
+    When fallback_on_error is True, an upstream checker failure (model_error, limit_time or
+    limit_output) keeps a proposed maker result as proposed while attaching the ReviewOutcome
+    with its failure_reason and marking review_required=False."""
     if review is None:
         return CaseResult(**_fields(maker), review=None, review_required=required)
     fields = _fields(maker)
@@ -142,9 +158,17 @@ def apply_review(maker: CaseResult, review: ReviewOutcome | None, required: bool
     fields["wall_ms"] = maker.wall_ms + review.wall_ms
     if review.verdict == "approve":
         fields["status"], fields["reason"] = "proposed", None
-    else:
-        fields["status"] = "human_review"
-        fields["reason"] = "reviewer_rejected" if review.verdict == "reject" else "reviewer_failed"
+        return CaseResult(**fields, review=review, review_required=required)
+    if (
+        fallback_on_error
+        and maker.status == "proposed"
+        and review.verdict is None
+        and review.failure_reason in FALLBACK_REVIEW_REASONS
+    ):
+        fields["status"], fields["reason"] = "proposed", None
+        return CaseResult(**fields, review=review, review_required=False)
+    fields["status"] = "human_review"
+    fields["reason"] = "reviewer_rejected" if review.verdict == "reject" else "reviewer_failed"
     return CaseResult(**fields, review=review, review_required=required)
 
 

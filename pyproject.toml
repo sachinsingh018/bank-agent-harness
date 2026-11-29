@@ -7,6 +7,7 @@ dependencies = [
   "fastapi",
   "uvicorn",
   "pydantic",
+  "httpx",
   "sqlalchemy>=2",
   "psycopg[binary]",
   "alembic",
@@ -17,7 +18,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest", "ruff", "mypy", "pre-commit", "httpx"]
+dev = ["pytest", "ruff", "mypy", "pre-commit"]
 
 [tool.uv]
 package = false

@@ -35,6 +35,7 @@ HumanReviewReason = Literal[
 CaseStatus = Literal["proposed", "human_review"]
 RetryReason = Literal["no_answer", "schema_failed", "verifier_failed"]
 ReviewVerdict = Literal["approve", "reject"]
+FALLBACK_REVIEW_REASONS: frozenset[str] = frozenset({"model_error", "limit_time", "limit_output"})
 
 
 class _Strict(BaseModel):
@@ -189,7 +190,19 @@ class CaseResult(_Strict):
             if review.verdict != wanted:
                 raise ValueError(f"{self.reason} does not match the review verdict")
             return
-        if review is not None and (self.status != "proposed" or review.verdict != "approve"):
-            raise ValueError("a review that is not a reject or a failure must approve a proposal")
+        if review is not None:
+            if self.status != "proposed":
+                raise ValueError(
+                    "a review that is not a reject or a failure must approve a proposal"
+                )
+            fallback_ok = (
+                not self.review_required
+                and review.verdict is None
+                and review.failure_reason in FALLBACK_REVIEW_REASONS
+            )
+            if review.verdict != "approve" and not fallback_ok:
+                raise ValueError(
+                    "a review that is not a reject or a failure must approve a proposal"
+                )
         if self.status == "proposed" and self.review_required and review is None:
             raise ValueError("a proposed result needs an approving review")

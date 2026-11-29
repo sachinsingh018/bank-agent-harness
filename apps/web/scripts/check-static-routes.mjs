@@ -7,7 +7,7 @@
 
 import { readFileSync } from "node:fs";
 
-const PUBLIC_ROUTES = ["/", "/watch", "/watch/[runId]", "/results", "/about"];
+const PUBLIC_ROUTES = ["/", "/live", "/watch", "/watch/[runId]", "/results", "/about"];
 const STATIC_MARKS = new Set(["○", "●"]);
 const LINE = /^([\s┌├└│]*?)([○●ƒ◐λ])?\s*(\/\S*|\[\+\d+ more paths?\])\s*$/;
 

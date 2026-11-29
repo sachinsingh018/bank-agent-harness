@@ -1,0 +1,25 @@
+{
+  "services": {
+    "frontend": {
+      "root": "apps/web"
+    },
+    "backend": {
+      "root": ".",
+      "entrypoint": "apps.api.main:app"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/live/(.*)",
+      "destination": { "service": "backend" }
+    },
+    {
+      "source": "/health",
+      "destination": { "service": "backend" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "frontend" }
+    }
+  ]
+}
