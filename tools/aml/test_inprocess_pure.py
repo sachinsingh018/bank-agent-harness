@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 import tools.aml.inprocess as inprocess_module
+from tools.aml.descriptions import load_descriptions
 from tools.aml.inprocess import InProcessAmlTools
 from tools.aml.query_registry import QUERY_REGISTRY
 
@@ -68,7 +69,7 @@ def test_scoped_inherits_parent_closed_state_and_reuses_prebuilt_specs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = 0
-    real_load = inprocess_module.load_descriptions
+    real_load = load_descriptions
 
     def counting_load(names: Any) -> Any:
         nonlocal calls

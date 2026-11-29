@@ -385,7 +385,7 @@ def test_concurrency_cap_returns_busy_429_and_releases_after_stream_or_error() -
             )
         assert busy_info.value.status_code == 429
         assert busy_info.value.headers == {"Retry-After": "10"}
-        assert busy_info.value.detail == {
+        assert cast(Any, busy_info.value.detail) == {
             "code": "busy",
             "message": live.BUSY_DETAIL,
             "reset_at": None,
