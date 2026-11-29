@@ -178,6 +178,26 @@ export function saysLabel(kind: SaysKind): string {
   return "No answer";
 }
 
+/** One-sentence plain-English explanation of the agent's recommendation. */
+export function saysDescription(kind: SaysKind): string {
+  if (kind === "escalate") {
+    return "Suspicious patterns found. Flagged for a human compliance analyst to investigate further.";
+  }
+  if (kind === "close") {
+    return "Looks like ordinary activity. Recommended to dismiss as a false alarm after human sign-off.";
+  }
+  return "No automated recommendation. Routed directly to a human analyst for review.";
+}
+
+/** Plain-English summary of the confidence score against the 0.50 decision threshold. */
+export function confidenceSummary(value: number): string {
+  const pct = Math.round(value * 100);
+  if (value >= 0.5) {
+    return `${pct}% estimated likelihood of real money laundering (0.50+ triggers Escalate; below 0.50 recommends Close).`;
+  }
+  return `${pct}% estimated likelihood of real money laundering (below 0.50 recommends Close; 0.50+ triggers Escalate).`;
+}
+
 const REASON_LABELS: Record<string, string> = {
   verifier_failed: "deterministic check failed after 1 retry",
   verifier_error: "deterministic verifier errored",
@@ -227,10 +247,47 @@ const AUDIT_EVENT_LABELS: Record<string, string> = {
   approved_with_edits: "Approved with edits by analyst",
 };
 
+const REASON_EXPLANATIONS: Record<string, string> = {
+  verifier_failed:
+    "A deterministic code check failed after 1 retry, so the alert was blocked from auto-closing.",
+  verifier_error:
+    "The deterministic verification step errored, so a human analyst must review the alert.",
+  schema_failed:
+    "The model output did not match the required structured format after 1 retry, so a human must review it.",
+  limit_steps:
+    "The investigation reached its maximum tool-step safety cap before finishing, so it was safely routed to a human.",
+  limit_tokens:
+    "The investigation reached its token safety cap before finishing, so it was safely routed to a human.",
+  limit_time:
+    "The investigation reached its time limit before finishing, so it was safely routed to a human.",
+  limit_output:
+    "The model hit its per-turn output limit before completing the structured findings.",
+  refusal: "The model declined to produce a recommendation, so a human analyst must review it.",
+  model_error: "An upstream model API error interrupted the run, so a human analyst must review it.",
+  no_answer:
+    "The model finished without submitting structured findings, so a human analyst must review it.",
+  tool_failure:
+    "A read-only database lookup failed, so the run stopped safely and routed to a human.",
+  internal_error: "An unexpected harness error occurred, so the alert was routed to a human.",
+  reviewer_failed:
+    "The second-opinion reviewer did not finish, so the alert requires human review.",
+  reviewer_rejected:
+    "The second-opinion reviewer disagreed with closing this alert, so a human analyst must make the final call.",
+};
+
 /** Human review reasons in plain, exact technical words. */
 export function reasonLabel(reason: string | null): string {
   if (!reason) return "no reason recorded";
   return REASON_LABELS[reason] ?? reason.replaceAll("_", " ");
+}
+
+/** One-sentence plain-English explanation for why a case routed to analyst review. */
+export function reasonExplanation(reason: string | null): string {
+  if (!reason) return "Routed to a human analyst for review. Alerts never auto-close.";
+  return (
+    REASON_EXPLANATIONS[reason] ??
+    `Stopped safely (${reason.replaceAll("_", " ")}) and routed to a human analyst.`
+  );
 }
 
 /** Verifier names in clear technical words. */

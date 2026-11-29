@@ -20,10 +20,13 @@ import type { CheckOut, FlowEdge, FlowGraph } from "../../lib/api";
 import {
   checkDefinition,
   checkLabel,
+  confidenceSummary,
   formatSeconds,
   formatTime,
   formatUsd,
+  reasonExplanation,
   reasonLabel,
+  saysDescription,
   saysKind,
   saysLabel,
 } from "../../lib/format";
@@ -1526,6 +1529,7 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                       </span>
                     )}
                   </div>
+                  <p className="about">{saysDescription(verdictKind)}</p>
                   {run.complete.confidence !== null && (
                     <>
                       <Meter value={run.complete.confidence} kind={verdictKind} />
@@ -1534,22 +1538,21 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                         <span className="half">0.5 decision line</span>
                         <span className="one">1</span>
                       </div>
-                      <p className="meta">
-                        Confidence is the agent&apos;s estimate that the alert is a true positive
-                        (actual money laundering). At 0.5 or above it must escalate; below 0.5 it
-                        must close.
-                      </p>
+                      <p className="about">{confidenceSummary(run.complete.confidence)}</p>
                     </>
                   )}
                   {run.complete.status === "human_review" ? (
-                    <p className="board-route word-review">
-                      <span className="mark review" aria-hidden="true" />
-                      Routed to analyst review ({reasonLabel(run.complete.reason)}). Blocked from
-                      auto-closing; requires human review.
-                    </p>
+                    <>
+                      <p className="board-route word-review">
+                        <span className="mark review" aria-hidden="true" />
+                        Routed to analyst review ({reasonLabel(run.complete.reason)})
+                      </p>
+                      <p className="about">{reasonExplanation(run.complete.reason)}</p>
+                    </>
                   ) : (
                     <p className="board-route">
-                      Recommended. A human analyst still approves or rejects it.
+                      Human sign-off required: an analyst still approves or rejects this
+                      recommendation.
                     </p>
                   )}
                 </div>

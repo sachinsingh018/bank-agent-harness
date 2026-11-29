@@ -21,7 +21,15 @@ import {
 
 import type { ClaimOut, FlowEdge, ReplayStep, RunSteps } from "../../../lib/api";
 import type { RunEffort } from "../../../lib/bundle-types";
-import { checkLabel, reasonLabel, saysKind, saysLabel } from "../../../lib/format";
+import {
+  checkLabel,
+  confidenceSummary,
+  reasonExplanation,
+  reasonLabel,
+  saysDescription,
+  saysKind,
+  saysLabel,
+} from "../../../lib/format";
 import {
   ACTOR_LABELS,
   GUIDED_TOTAL_MS,
@@ -379,14 +387,30 @@ function Verdict({ outcome, reached }: { outcome: ReplayStep | undefined; reache
           <span className="number condensed">{outcome.confidence.toFixed(2)}</span>
         )}
       </div>
-      {outcome.confidence !== null && <Meter value={outcome.confidence} kind={kind} />}
+      <p className="about">{saysDescription(kind)}</p>
+      {outcome.confidence !== null && (
+        <>
+          <Meter value={outcome.confidence} kind={kind} />
+          <div className="meter-scale" aria-hidden="true">
+            <span className="zero">0</span>
+            <span className="half">0.5 decision line</span>
+            <span className="one">1</span>
+          </div>
+          <p className="about">{confidenceSummary(outcome.confidence)}</p>
+        </>
+      )}
       {outcome.status === "human_review" ? (
-        <p className="board-route word-review">
-          <span className="mark review" aria-hidden="true" />
-          Routed to analyst review: {reasonLabel(outcome.reason)}
-        </p>
+        <>
+          <p className="board-route word-review">
+            <span className="mark review" aria-hidden="true" />
+            Routed to analyst review: {reasonLabel(outcome.reason)}
+          </p>
+          <p className="about">{reasonExplanation(outcome.reason)}</p>
+        </>
       ) : (
-        <p className="board-route">Recommended. An analyst approves or rejects it.</p>
+        <p className="board-route">
+          Human sign-off required: an analyst still approves or rejects this recommendation.
+        </p>
       )}
     </div>
   );
