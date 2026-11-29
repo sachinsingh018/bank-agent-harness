@@ -1,9 +1,9 @@
-/* About page: the harness diagram beside the steps it draws, stacked on narrow screens. */
+/* Methodology page: sticky architectural diagram card beside structured step cards. */
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
-  gap: 1.5rem 3rem;
+  grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+  gap: 1.75rem 2.5rem;
   align-items: start;
   margin-top: 1.5rem;
 }
@@ -11,29 +11,37 @@
 .figure {
   margin: 0;
   position: sticky;
-  top: 1rem;
+  top: 5.25rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
+  padding: 0.9rem 1rem;
+  box-shadow: var(--shadow-sm);
 }
 
 .figure figcaption {
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
   border-top: 1px solid var(--rule);
 }
 
 .honest {
   display: block;
-  margin-top: 0.35rem;
-  padding-left: 0.6rem;
-  border-left: 2px solid var(--brick);
+  margin-top: 0.55rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--brick-soft);
+  border-left: 3px solid var(--brick);
+  border-radius: 0 var(--radius-mark) var(--radius-mark) 0;
+  font-size: 0.875rem;
 }
 
-@media (max-width: 52rem) {
+@media (max-width: 56rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .figure {
     position: static;
-    max-width: 26rem;
+    max-width: 28rem;
   }
 }

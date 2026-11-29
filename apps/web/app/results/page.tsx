@@ -19,6 +19,7 @@ import {
 import { Attribution } from "../_ui/attribution";
 import { CountBar } from "../_ui/count-bar";
 import { Guilloche } from "../_ui/guilloche";
+import { ModelMark } from "../_ui/model-badge";
 import styles from "./results.module.css";
 
 export const metadata: Metadata = pageMeta(
@@ -100,13 +101,21 @@ function ModelTable({ runs, caption }: { runs: ModelRunView[]; caption: string }
           {runs.map((r) => (
             <tr key={`${r.kind}-${r.evalRunId ?? r.label}`}>
               <th scope="row">
-                <span className={styles.tag}>{r.tag}</span> {r.label}
-                {r.checker && (
-                  <>
-                    {" "}
-                    <span className={styles.tag}>Checker: {r.checker}</span>
-                  </>
-                )}
+                <div className={styles.modelCell}>
+                  <span className={styles.tagRow}>
+                    <span className={styles.tag}>
+                      <ModelMark tag={r.tag} size={13} />
+                      {r.tag}
+                    </span>
+                    {r.checker && (
+                      <span className={`${styles.tag} ${styles.checkerTag}`}>
+                        <ModelMark tag={r.checker} size={12} />
+                        Checker: {r.checker}
+                      </span>
+                    )}
+                  </span>
+                  <span>{r.label}</span>
+                </div>
               </th>
               <td className="num">
                 {r.early.agent.falseClosed} of {r.early.agent.falseTotal}
@@ -129,17 +138,23 @@ function ModelTable({ runs, caption }: { runs: ModelRunView[]; caption: string }
 function RunNotes({ run }: { run: ModelRunView }) {
   if (run.notes.length === 0) return null;
   return (
-    <>
+    <div className={styles.noteCard}>
       <h4>
-        <span className={styles.tag}>{run.tag}</span> {run.label}
-        {run.kind === "dev_sample" ? ", dev sample" : ", held-out"}
+        <span className={styles.tag}>
+          <ModelMark tag={run.tag} size={13} />
+          {run.tag}
+        </span>
+        <span>
+          {run.label}
+          {run.kind === "dev_sample" ? ", dev sample" : ", held-out"}
+        </span>
       </h4>
-      <ul className={`plain prose ${styles.runNotes}`}>
+      <ul className={`plain ${styles.runNotes}`}>
         {run.notes.map((n) => (
           <li key={n}>{n}</li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 
@@ -153,7 +168,7 @@ function CountPair({ o }: { o: Outcome }) {
         </p>
         <CountBar part={o.falseClosed} total={o.falseTotal} tone="good" />
       </div>
-      <div className={styles.count}>
+      <div className={`${styles.count} ${styles.countMiss}`}>
         <p className={styles.figure}>
           and also <span className={`${styles.big} ${styles.miss} condensed`}>{o.realClosed}</span>{" "}
           of {o.realTotal} true positives
@@ -203,20 +218,24 @@ export default async function ResultsPage() {
 
   return (
     <>
-      <h1>Performance</h1>
-      {!results || !early ? (
-        <p className="notice">No results have been exported yet.</p>
-      ) : (
-        <>
+      <header className={styles.header}>
+        <p className="eyebrow">Evaluation benchmark</p>
+        <h1>Performance</h1>
+        {results && early && (
           <p className="lede">
             The agent was scored on two sets of recorded alerts: held-out alerts it had never
             seen, and development alerts the prompts were tuned on. A false positive the agent
             closes saves analyst time; a true positive it closes is laundering that would go
             unreported. Both are shown together, because one without the other would mislead.
           </p>
-
+        )}
+      </header>
+      {!results || !early ? (
+        <p className="notice">No results have been exported yet.</p>
+      ) : (
+        <>
           {held && heldEarly && (
-            <section aria-labelledby="heldout-title">
+            <section className={styles.sectionCard} aria-labelledby="heldout-title">
               <h2 id="heldout-title">
                 The headline: {heldEarly.n} early held-out alerts the agent had never seen
               </h2>
@@ -254,26 +273,31 @@ export default async function ResultsPage() {
                   />
                 </>
               )}
-              {heldReview && (
-                <>
-                  <h3>Held-out cases routed to analyst review</h3>
-                  <p className="prose">
-                    The harness routed {heldReview.count} of the {heldAll?.n ?? heldEarly.n}{" "}
-                    held-out alerts to analyst review instead of making a recommendation. They
-                    count as escalated above, because an analyst works them.
-                  </p>
-                  <ReviewReasons review={heldReview} />
-                </>
-              )}
-              {grounding && (
-                <>
-                  <h3>Citations checked by code</h3>
-                  <p className="prose">
-                    Of the {grounding.claims} claims the agent made on the held-out alerts,{" "}
-                    {grounding.grounded} passed the citation checks: every transfer they cite
-                    exists, was fetched during that run, and has matching amounts and currencies.
-                  </p>
-                </>
+              {(heldReview || grounding) && (
+                <div className={styles.twoCol}>
+                  {heldReview && (
+                    <div className={styles.subCard}>
+                      <h3>Held-out cases routed to analyst review</h3>
+                      <p>
+                        The harness routed {heldReview.count} of the {heldAll?.n ?? heldEarly.n}{" "}
+                        held-out alerts to analyst review instead of making a recommendation. They
+                        count as escalated above, because an analyst works them.
+                      </p>
+                      <ReviewReasons review={heldReview} />
+                    </div>
+                  )}
+                  {grounding && (
+                    <div className={styles.subCard}>
+                      <h3>Citations checked by code</h3>
+                      <p>
+                        Of the {grounding.claims} claims the agent made on the held-out alerts,{" "}
+                        {grounding.grounded} passed the citation checks: every transfer they cite
+                        exists, was fetched during that run, and has matching amounts and
+                        currencies.
+                      </p>
+                    </div>
+                  )}
+                </div>
               )}
               {held.eval_run_id && (
                 <p className="meta">
@@ -293,7 +317,7 @@ export default async function ResultsPage() {
           )}
 
           {models && (
-            <section aria-labelledby="models-title" className={styles.models}>
+            <section aria-labelledby="models-title" className={styles.sectionCard}>
               <h2 id="models-title">Models compared on the same held-out alerts</h2>
               {models.heldout.length > 0 && (
                 <>
@@ -312,8 +336,8 @@ export default async function ResultsPage() {
                 <>
                   <h3>Dev sample, indicative only{devCount}</h3>
                   <p className="prose">
-                    Indicative only{devCount}, a sample of the development alerts. The table counts the{" "}
-                    {models.devSample[0]?.early.n} early ones. The prompts were tuned on
+                    Indicative only{devCount}, a sample of the development alerts. The table counts
+                    the {models.devSample[0]?.early.n} early ones. The prompts were tuned on
                     development alerts, so do not compare this table with the one above.
                   </p>
                   <ModelTable
@@ -323,9 +347,11 @@ export default async function ResultsPage() {
                 </>
               )}
               <h3>Notes on each run</h3>
-              {[...models.heldout, ...models.devSample].map((r) => (
-                <RunNotes key={`${r.kind}-${r.evalRunId ?? r.label}`} run={r} />
-              ))}
+              <div className={styles.notesGrid}>
+                {[...models.heldout, ...models.devSample].map((r) => (
+                  <RunNotes key={`${r.kind}-${r.evalRunId ?? r.label}`} run={r} />
+                ))}
+              </div>
               {models.heldout.some((r) => r.checker) && (
                 <p className="prose meta">
                   Where a checker was on, every case it rejected went to an analyst. That raised
@@ -341,7 +367,7 @@ export default async function ResultsPage() {
             </section>
           )}
 
-          <section aria-labelledby="early-title">
+          <section className={styles.sectionCard} aria-labelledby="early-title">
             <h2 id="early-title">Development alerts: {early.n} early alerts</h2>
             <p className="prose">
               The prompts were tuned on these alerts, so these numbers may be optimistic.{" "}
@@ -364,7 +390,7 @@ export default async function ResultsPage() {
           </section>
 
           {all && (
-            <section aria-labelledby="all-title">
+            <section className={styles.sectionCard} aria-labelledby="all-title">
               <h2 id="all-title">All {all.n} development alerts</h2>
               <p className="prose">
                 Including the late alerts, the agent would close {all.agent.falseClosed} of{" "}
@@ -372,44 +398,47 @@ export default async function ResultsPage() {
                 {all.agent.realTotal} true positives. These numbers look easier than the early
                 ones for the reason below.
               </p>
-              <SplitTable view={all} caption={`All development alerts: rules and agent on ${all.n} alerts`} />
+              <SplitTable
+                view={all}
+                caption={`All development alerts: rules and agent on ${all.n} alerts`}
+              />
             </section>
           )}
 
-          {cutoff && late && (
-            <section aria-labelledby="split-title">
-              <h2 id="split-title">Why early and late alerts are counted apart</h2>
-              <div className="prose">
+          <div className={styles.twoCol}>
+            {cutoff && late && (
+              <section className={styles.sectionCard} aria-labelledby="split-title">
+                <h2 id="split-title">Why early and late alerts are counted apart</h2>
                 <p>
                   The transfers are synthetic. After {cutoff}, ordinary transfers in this data
-                  almost stop, while laundering continues. So an alert late in the data is
-                  very likely to be laundering just because of its date. Of the {late.n} late
+                  almost stop, while laundering continues. So an alert late in the data is very
+                  likely to be laundering just because of its date. Of the {late.n} late
                   development alerts, {late.real} are true positives; of the {early.n} early
                   ones, only {early.agent.realTotal}.
                 </p>
                 <p>
                   A real bank would not see this pattern, so it is a leak: a clue that makes
-                  scores look better for the wrong reason. The headline numbers in both sections use
-                  only alerts that end on or before {cutoff}, and the prompts never mention this
-                  date pattern.
+                  scores look better for the wrong reason. The headline numbers in both sections
+                  use only alerts that end on or before {cutoff}, and the prompts never mention
+                  this date pattern.
                 </p>
-              </div>
-            </section>
-          )}
+              </section>
+            )}
 
-          {review && (
-            <section aria-labelledby="review-title">
-              <h2 id="review-title">Development cases routed to analyst review</h2>
-              <p className="prose">
-                The harness routed {review.count} of the {all?.n ?? early.n} development alerts
-                to analyst review instead of making a recommendation. They count as escalated
-                above, because an analyst works them.
-              </p>
-              <ReviewReasons review={review} />
-            </section>
-          )}
+            {review && (
+              <section className={styles.sectionCard} aria-labelledby="review-title">
+                <h2 id="review-title">Development cases routed to analyst review</h2>
+                <p>
+                  The harness routed {review.count} of the {all?.n ?? early.n} development alerts
+                  to analyst review instead of making a recommendation. They count as escalated
+                  above, because an analyst works them.
+                </p>
+                <ReviewReasons review={review} />
+              </section>
+            )}
+          </div>
 
-          <section aria-labelledby="read-title">
+          <section className={styles.sectionCard} aria-labelledby="read-title">
             <h2 id="read-title">How to read these numbers</h2>
             <ul className={`plain prose ${styles.notes}`}>
               {(results.notes ?? []).map((note) => (

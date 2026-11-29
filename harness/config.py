@@ -38,6 +38,8 @@ class _HarnessFile(BaseModel):
 
     limits: HarnessLimits
     reviewer: HarnessLimits | None = None
+    demo_limits: HarnessLimits | None = None
+    demo_reviewer: HarnessLimits | None = None
     tracing: TracingConfig = TracingConfig()
 
 
@@ -53,6 +55,20 @@ def load_limits(path: Path = DEFAULT_HARNESS_PATH) -> HarnessLimits:
 def load_reviewer_limits(path: Path = DEFAULT_HARNESS_PATH) -> HarnessLimits:
     """Limits for the checker run. Without a [reviewer] section the maker's limits apply."""
     loaded = _load(path)
+    return loaded.reviewer if loaded.reviewer is not None else loaded.limits
+
+
+def load_demo_limits(path: Path = DEFAULT_HARNESS_PATH) -> HarnessLimits:
+    """Limits for interactive live demo runs. Falls back to [limits] if absent."""
+    loaded = _load(path)
+    return loaded.demo_limits if loaded.demo_limits is not None else loaded.limits
+
+
+def load_demo_reviewer_limits(path: Path = DEFAULT_HARNESS_PATH) -> HarnessLimits:
+    """Limits for the live demo checker. Falls back to [reviewer], then [limits], if absent."""
+    loaded = _load(path)
+    if loaded.demo_reviewer is not None:
+        return loaded.demo_reviewer
     return loaded.reviewer if loaded.reviewer is not None else loaded.limits
 
 

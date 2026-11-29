@@ -25,13 +25,13 @@ from __future__ import annotations
 import asyncio
 import sys
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import AsyncExitStack
 from typing import Protocol, runtime_checkable
 
 from harness.config import HarnessLimits, load_limits, load_reviewer_limits, load_tracing
 from harness.lessons import Lesson, LessonsProvider
-from harness.loop import LookupFactory, human_review_without_run, run_agent
+from harness.loop import LookupFactory, ToolSessionLike, human_review_without_run, run_agent
 from harness.mcp_client import ToolSession
 from harness.models.config import ModelProfile, get_profile
 from harness.models.factory import make_adapter
@@ -80,6 +80,10 @@ async def run_case(
     dataset: str | None = None,
     run_id: str | None = None,
     sample_routine: float | None = None,
+    tool_session: ToolSessionLike | None = None,
+    initial_seen_txn_ids: Iterable[int] = (),
+    review_recommendations: frozenset[str] | None = None,
+    reviewer_fallback_on_error: bool = False,
 ) -> CaseResult:
     """Run one case end to end. A tools server that fails to start is human_review
     tool_failure with an empty trace. Configuration errors (unknown profile, missing prompt
@@ -90,9 +94,18 @@ async def run_case(
     module builds one from database_url and it is closed when the case ends; a factory passed
     in belongs to the caller, who closes it.
 
-    review=False turns the checker off (ablations). The checker's adapter is reviewer_adapter,
-    else the maker's adapter when both use the same profile (a scripted adapter then simply
-    continues its script), else a new adapter for the reviewer profile.
+    tool_session, when given, is reused instead of spawning a stdio MCP tools subprocess and
+    is not closed here. initial_seen_txn_ids is forwarded to run_agent to seed transfer ids
+    already shown to the agent (for example from a prefetched dossier).
+
+    review=False turns the checker off (ablations). When review_recommendations is set, the
+    checker runs only if maker.findings["recommendation"] is in that set; otherwise the maker's
+    proposed status is kept with review_required=False. When reviewer_fallback_on_error is True,
+    an upstream checker model_error, limit_time or limit_output degrades gracefully to the maker's
+    verified proposed status while keeping the attached ReviewOutcome (default False keeps strict
+    fail-closed behavior). The checker's adapter is reviewer_adapter, else the maker's adapter
+    when both use the same profile (a scripted adapter then simply continues its script), else
+    a new adapter for the reviewer profile.
 
     lessons_provider, when given, is asked for this case's lessons before the loop starts. A
     provider that raises ends the case as human_review internal_error with the exception class
@@ -132,6 +145,10 @@ async def run_case(
         tracer=tracer,
         eval_run_id=eval_run_id,
         dataset=dataset,
+        tool_session=tool_session,
+        initial_seen_txn_ids=initial_seen_txn_ids,
+        review_recommendations=review_recommendations,
+        reviewer_fallback_on_error=reviewer_fallback_on_error,
     )
     result = _end_trace(result, case)
     if routine and not isinstance(tracer, NoopTracer):
@@ -184,6 +201,10 @@ async def _run_case(
     tracer: Tracer,
     eval_run_id: str | None,
     dataset: str | None,
+    tool_session: ToolSessionLike | None = None,
+    initial_seen_txn_ids: Iterable[int] = (),
+    review_recommendations: frozenset[str] | None = None,
+    reviewer_fallback_on_error: bool = False,
 ) -> tuple[CaseResult, RunTracer]:
     limits = limits if limits is not None else load_limits()
     profile = get_profile(profile_name)
@@ -219,18 +240,22 @@ async def _run_case(
             )
             return apply_review(failed, None, required), case
     async with AsyncExitStack() as stack:
-        try:
-            session = await stack.enter_async_context(
-                ToolSession(
-                    spec.server_params(database_url),
-                    read_timeout_seconds=spec.tool_timeout_seconds,
+        session: ToolSessionLike
+        if tool_session is not None:
+            session = tool_session
+        else:
+            try:
+                session = await stack.enter_async_context(
+                    ToolSession(
+                        spec.server_params(database_url),
+                        read_timeout_seconds=spec.tool_timeout_seconds,
+                    )
                 )
-            )
-        except Exception as exc:
-            failed = human_review_without_run(
-                case_id, spec.name, "tool_failure", error_class=type(exc).__name__
-            )
-            return apply_review(failed, None, required), case
+            except Exception as exc:
+                failed = human_review_without_run(
+                    case_id, spec.name, "tool_failure", error_class=type(exc).__name__
+                )
+                return apply_review(failed, None, required), case
         if lookup_factory is None:
             lookup_factory = spec.make_lookup_factory(database_url)
             if isinstance(lookup_factory, SupportsClose):
@@ -247,11 +272,16 @@ async def _run_case(
             keep_tool_content=keep_tool_content,
             lessons=lessons,
             tracer=case,
+            initial_seen_txn_ids=initial_seen_txn_ids,
         )
-        outcome: ReviewOutcome | None = None
         if required and maker.status == "proposed":
+            recommendation = (
+                None if maker.findings is None else maker.findings.get("recommendation")
+            )
+            if review_recommendations is not None and recommendation not in review_recommendations:
+                return apply_review(maker, None, False), case
             assert reviewer_adapter is not None and reviewer_limits is not None
-            outcome = await run_review(
+            outcome: ReviewOutcome = await run_review(
                 maker=maker,
                 spec=spec,
                 adapter=reviewer_adapter,
@@ -262,4 +292,13 @@ async def _run_case(
                 keep_tool_content=keep_tool_content,
                 tracer=case,
             )
-        return apply_review(maker, outcome, required), case
+            return (
+                apply_review(
+                    maker,
+                    outcome,
+                    required,
+                    fallback_on_error=reviewer_fallback_on_error,
+                ),
+                case,
+            )
+        return apply_review(maker, None, required), case

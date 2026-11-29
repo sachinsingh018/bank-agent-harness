@@ -3,7 +3,13 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from harness.config import HarnessLimits, effective_max_output_tokens, load_limits
+from harness.config import (
+    HarnessLimits,
+    effective_max_output_tokens,
+    load_demo_limits,
+    load_demo_reviewer_limits,
+    load_limits,
+)
 from harness.models.config import get_profile
 
 
@@ -49,3 +55,21 @@ def test_effective_max_output_tokens() -> None:
     big = HarnessLimits(max_output_tokens_per_call=profile.max_output_tokens + 1)
     assert effective_max_output_tokens(small, profile) == 1_000
     assert effective_max_output_tokens(big, profile) == profile.max_output_tokens
+
+
+def test_repo_demo_limits_load_and_fall_back(tmp_path: Path) -> None:
+    assert load_demo_limits() == HarnessLimits(
+        max_tool_steps=4,
+        max_total_tokens=35_000,
+        max_wall_seconds=35,
+        max_output_tokens_per_call=2_000,
+    )
+    assert load_demo_reviewer_limits() == HarnessLimits(
+        max_tool_steps=1,
+        max_total_tokens=25_000,
+        max_wall_seconds=20,
+        max_output_tokens_per_call=8_000,
+    )
+    minimal = _write(tmp_path, "[limits]\nmax_tool_steps = 5\n")
+    assert load_demo_limits(minimal) == HarnessLimits(max_tool_steps=5)
+    assert load_demo_reviewer_limits(minimal) == HarnessLimits(max_tool_steps=5)

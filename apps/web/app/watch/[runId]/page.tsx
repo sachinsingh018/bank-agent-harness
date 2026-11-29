@@ -121,15 +121,17 @@ export default async function WatchRun({ params }: { params: Promise<{ runId: st
 
   return (
     <>
-      <p className="back">
-        <Link href="/watch">Case library</Link>
-      </p>
       <header className="watch-head">
-        {badge?.model_label && (
-          <p className="watch-badge">
-            <ModelBadge fields={badge} />
+        <div className="watch-head-top">
+          <p className="back">
+            <Link href="/watch">Case library</Link>
           </p>
-        )}
+          {badge?.model_label && (
+            <p className="watch-badge">
+              <ModelBadge fields={badge} />
+            </p>
+          )}
+        </div>
         <p className="eyebrow">
           {patternLabel(run.alert.detector)} alert {run.alert.alert_id}
         </p>

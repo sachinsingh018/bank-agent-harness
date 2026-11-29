@@ -1,50 +1,72 @@
-/* The provenance strip above a recorded replay, built on the tokens in globals.css. */
+/* Compact provenance card above a recorded replay. */
 
 .strip {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.35rem 1.25rem;
-  margin: 0 0 0.25rem;
-  padding: 0.55rem 0;
-  border-top: 1px solid var(--rule);
-  font-size: var(--size-meta);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1.25rem;
+  margin: 0 0 0.75rem;
+  padding: 0.7rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+  font-size: 0.8rem;
 }
 
 .badge {
   margin: 0;
   color: var(--intaglio);
-  font-weight: 650;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.2rem 1rem;
+  gap: 0.3rem 1.1rem;
   margin: 0;
 }
 
 .facts div {
-  display: flex;
-  gap: 0.3rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
 }
 
 .facts dt {
   color: var(--steel);
+  font-size: 0.76rem;
 }
 
 .facts dd {
   margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.76rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .line {
   flex-basis: 100%;
   margin: 0;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--rule);
   color: var(--steel);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.35rem 1rem;
 }
 
 .download {
-  margin-left: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   font-weight: 600;
 }

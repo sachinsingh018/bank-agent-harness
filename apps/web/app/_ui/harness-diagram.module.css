@@ -3,10 +3,12 @@
 
 .diagram {
   display: block;
-  width: 100%;
-  max-width: 26rem;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 12rem);
   height: auto;
-  font-family: var(--font-archivo), system-ui, sans-serif;
+  margin: 0 auto;
+  font-family: var(--font-archivo), var(--font-sans), system-ui, sans-serif;
 }
 
 .box {

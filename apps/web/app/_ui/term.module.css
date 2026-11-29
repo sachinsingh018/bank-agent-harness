@@ -1,4 +1,4 @@
-/* Inline definition: a dotted underline on the word, a small ruled card under it when open. */
+/* Inline definition: a dotted underline on the word, an elevated popover card under it when open. */
 
 .wrap {
   position: relative;
@@ -25,21 +25,23 @@
 .tip {
   position: absolute;
   left: 0;
-  top: calc(100% + 0.35rem);
-  z-index: 5;
+  top: calc(100% + 0.4rem);
+  z-index: 15;
   width: max-content;
-  max-width: min(20rem, calc(100vw - 2rem));
-  padding: 0.5rem 0.65rem;
-  background: var(--paper);
+  max-width: min(21rem, calc(100vw - 2rem));
+  padding: 0.65rem 0.8rem;
+  background: var(--surface-raised);
   color: var(--ink);
-  border: 1px solid var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--intaglio);
   border-radius: var(--radius-panel);
-  box-shadow: 3px 3px 0 var(--rule);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-sans), system-ui, sans-serif;
   font-size: var(--size-meta);
   font-weight: 400;
   font-stretch: 100%;
   font-variation-settings: "wdth" 100;
-  line-height: 1.4;
+  line-height: 1.45;
   letter-spacing: 0;
   text-align: left;
 }

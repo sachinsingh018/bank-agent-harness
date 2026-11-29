@@ -206,7 +206,10 @@ export default async function Home() {
             <Link href="/watch" className="button-link primary">
               Watch an investigation
             </Link>
-            <Link href="/results" className={styles.secondary}>
+            <Link href="/live" className="button-link">
+              Try live demo
+            </Link>
+            <Link href="/results" className="button-link">
               See the results
             </Link>
           </p>
@@ -215,7 +218,7 @@ export default async function Home() {
               Built by <strong>Sachin Singh</strong>
             </span>
             <a href={REPO} className={styles.bylineLink} rel="noopener noreferrer">
-              <GitHubIcon size={18} />
+              <GitHubIcon size={16} />
               GitHub
             </a>
             <a href={LINKEDIN} className={styles.bylineLink} rel="noopener noreferrer">
@@ -225,9 +228,18 @@ export default async function Home() {
         </div>
         {run && steps.length > 1 && (
           <figure className={`hero-preview ${styles.preview}`}>
+            <div className={styles.previewHeader} aria-hidden="true">
+              <span className={styles.previewLabel}>
+                <span className={styles.previewPulse} />
+                Recorded trace replay
+              </span>
+              <span className={styles.previewTag}>{patternLabel(run.alert.detector)}</span>
+            </div>
             <Preview steps={steps} graph={run.graph} summary={previewSummary(run)} />
             <figcaption className="meta">
-              Replaying a recorded {patternLabel(run.alert.detector).toLowerCase()} case.{" "}
+              <span>
+                Replaying a recorded {patternLabel(run.alert.detector).toLowerCase()} case.
+              </span>
               <Link href={`/watch/${encodeURIComponent(run.run_id)}`}>Open this case</Link>
             </figcaption>
           </figure>
@@ -236,12 +248,18 @@ export default async function Home() {
 
       {early && (
         <section className={styles.proof} aria-labelledby="headline-title">
-          <h2 id="headline-title" className={styles.proofTitle}>
-            Of {heldEarly?.n ?? early.falseTotal + early.realTotal} alerts the agent had never
-            seen (early held-out set), it would recommend closing:
-          </h2>
+          <div className={styles.proofHeader}>
+            <div>
+              <p className="eyebrow">Held-out benchmark</p>
+              <h2 id="headline-title" className={styles.proofTitle}>
+                Of {heldEarly?.n ?? early.falseTotal + early.realTotal} alerts the agent had never
+                seen (early held-out set), it would recommend closing:
+              </h2>
+            </div>
+          </div>
           <div className={styles.pair}>
             <div className={styles.count}>
+              <span className={styles.countTag}>Analyst time saved</span>
               <p className={styles.figure}>
                 <span className={`${styles.big} condensed`}>{early.falseClosed}</span> of{" "}
                 {early.falseTotal}{" "}
@@ -250,7 +268,10 @@ export default async function Home() {
               <CountBar part={early.falseClosed} total={early.falseTotal} tone="good" />
               <p className="meta">False positives an analyst would not need to work.</p>
             </div>
-            <div className={styles.count}>
+            <div className={`${styles.count} ${styles.countMiss}`}>
+              <span className={`${styles.countTag} ${styles.countTagMiss}`}>
+                Why human approval stays on
+              </span>
               <p className={styles.figure}>
                 <span className={`${styles.big} ${styles.missText} condensed`}>
                   {early.realClosed}
@@ -261,20 +282,27 @@ export default async function Home() {
               <p className="meta">True positives it would have closed.</p>
             </div>
           </div>
-          <p className={styles.plain}>
-            A false positive is an alert about normal transfers that only looked suspicious. A
-            true positive is real money laundering.
-          </p>
-          <p className={styles.why}>That is why an analyst approves every close.</p>
-          <p className="meta">
+          <div className={styles.proofTakeaway}>
+            <div>
+              <p className={styles.plain}>
+                A false positive is an alert about normal transfers that only looked suspicious. A
+                true positive is real money laundering.
+              </p>
+              <p className={styles.why}>That is why an analyst approves every close.</p>
+            </div>
+            <Link href="/results" className="button-link">
+              How these numbers were measured
+            </Link>
+          </div>
+          <p className={`meta ${styles.proofMeta}`}>
             Held-out alerts, strict truth{freeModel ? ", free model" : ""}
-            {prompt ? `, prompt ${prompt}` : ""}.{" "}
-            <Link href="/results">How these numbers were measured</Link>
+            {prompt ? `, prompt ${prompt}` : ""}.
           </p>
         </section>
       )}
 
       <section className={styles.section} aria-labelledby="how-title">
+        <p className="eyebrow">Investigation pipeline</p>
         <h2 id="how-title" className={styles.sectionTitle}>
           How it works
         </h2>
@@ -286,7 +314,10 @@ export default async function Home() {
         <ol className={styles.steps}>
           {STEPS.map((step, i) => (
             <li key={step.title} className={styles.step}>
-              <span className={styles.stepIcon}>{step.icon}</span>
+              <div className={styles.stepHead}>
+                <span className={styles.stepIcon}>{step.icon}</span>
+                <span className={styles.stepBadge}>0{i + 1}</span>
+              </div>
               <h3 className={styles.stepTitle}>
                 <span className={`${styles.stepN} condensed`}>{i + 1}</span> {step.title}
               </h3>
@@ -300,6 +331,7 @@ export default async function Home() {
       </section>
 
       <section className={styles.section} aria-labelledby="skills-title">
+        <p className="eyebrow">Engineering architecture</p>
         <h2 id="skills-title" className={styles.sectionTitle}>
           What this project shows
         </h2>
