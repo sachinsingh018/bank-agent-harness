@@ -1026,3 +1026,14 @@ def test_pre_stream_disconnect_releases_slot_and_refunds_quota() -> None:
         assert after.global_remaining == 5
 
     asyncio.run(_run())
+
+
+def test_build_quota_store_from_env_accepts_vercel_kv_names() -> None:
+    store = build_quota_store_from_env(
+        {
+            "KV_REST_API_URL": "https://example.upstash.io",
+            "KV_REST_API_TOKEN": "kv-token-123",
+        }
+    )
+    assert isinstance(store, UpstashRestQuotaStore)
+    assert store.durable is True

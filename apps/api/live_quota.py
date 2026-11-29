@@ -32,6 +32,8 @@ TURNSTILE_SECRET_ENV = "TURNSTILE_SECRET_KEY"
 TRUST_PROXY_HEADERS_ENV = "LIVE_TRUST_PROXY_HEADERS"
 UPSTASH_URL_ENV = "UPSTASH_REDIS_REST_URL"
 UPSTASH_TOKEN_ENV = "UPSTASH_REDIS_REST_TOKEN"
+KV_REST_URL_ENV = "KV_REST_API_URL"
+KV_REST_TOKEN_ENV = "KV_REST_API_TOKEN"
 
 DEFAULT_IP_DAILY_LIMIT = 1
 DEFAULT_VIP_DAILY_LIMIT = 10
@@ -616,10 +618,10 @@ class UpstashRestQuotaStore:
 
 
 def build_quota_store_from_env(env: Mapping[str, str] | None = None) -> QuotaStore:
-    """Return UpstashRestQuotaStore when Upstash env vars are set, else MemoryQuotaStore."""
+    """Return UpstashRestQuotaStore when Upstash or Vercel KV REST env vars are set."""
     source = os.environ if env is None else env
-    rest_url = (source.get(UPSTASH_URL_ENV) or "").strip()
-    rest_token = (source.get(UPSTASH_TOKEN_ENV) or "").strip()
+    rest_url = (source.get(UPSTASH_URL_ENV) or source.get(KV_REST_URL_ENV) or "").strip()
+    rest_token = (source.get(UPSTASH_TOKEN_ENV) or source.get(KV_REST_TOKEN_ENV) or "").strip()
     if rest_url and rest_token:
         return UpstashRestQuotaStore(rest_url, rest_token)
     return MemoryQuotaStore()
