@@ -131,8 +131,10 @@ def _findings_payload(recommendation: str) -> dict[str, Any]:
 def test_demo_profiles_and_spec_wire_cleanly() -> None:
     maker_profile = get_profile(DEFAULT_DEMO_MAKER_PROFILE)
     reviewer_profile = get_profile(DEFAULT_DEMO_REVIEWER_PROFILE)
-    assert maker_profile.provider == "openrouter" and maker_profile.max_output_tokens == 2000
-    assert reviewer_profile.provider == "openrouter" and reviewer_profile.max_output_tokens == 8000
+    assert maker_profile.provider == "openrouter"
+    assert maker_profile.max_output_tokens == 16000
+    assert reviewer_profile.provider == "openrouter"
+    assert reviewer_profile.max_output_tokens == 16000
 
     spec = build_aml_demo_spec("DOSSIER_BODY")
     assert load_prompt(spec.prompt).version == "v1"
