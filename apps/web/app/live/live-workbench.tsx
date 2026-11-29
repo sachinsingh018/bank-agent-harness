@@ -289,9 +289,9 @@ function LiveTxnChips({
   const shown = ids.slice(0, MAX_CHIPS);
   return (
     <ul className={styles.chipRow} aria-label={label}>
-      {shown.map((id, idx) => {
+      {shown.map((id) => {
         const meta = transferInfo.get(id);
-        const text = meta?.label ?? `Transfer ${idx + 1}`;
+        const text = meta?.label ?? `Transfer #${id}`;
         const detail = meta?.detail ?? `Transfer ID ${id}`;
         return (
           <li key={id} className={styles.chipItem}>
