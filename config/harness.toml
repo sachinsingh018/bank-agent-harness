@@ -16,18 +16,20 @@ max_total_tokens = 300000
 max_wall_seconds = 300
 max_output_tokens_per_call = 16000
 
-# Tighter budgets for interactive live demo runs with prefetched case dossiers.
+# Budgets for interactive live demo runs with prefetched case dossiers.
+# Keep full-harness token ceilings so multi-turn graph reads never cut off an individual run;
+# per-IP and global daily quotas bound total demo spend.
 [demo_limits]
-max_tool_steps = 4
-max_total_tokens = 35000
-max_wall_seconds = 35
-max_output_tokens_per_call = 2000
+max_tool_steps = 6
+max_total_tokens = 600000
+max_wall_seconds = 120
+max_output_tokens_per_call = 16000
 
 [demo_reviewer]
-max_tool_steps = 1
-max_total_tokens = 25000
-max_wall_seconds = 20
-max_output_tokens_per_call = 8000
+max_tool_steps = 2
+max_total_tokens = 300000
+max_wall_seconds = 90
+max_output_tokens_per_call = 16000
 
 # Langfuse tracing (harness/tracing.py). Only active when LANGFUSE_PUBLIC_KEY,
 # LANGFUSE_SECRET_KEY and LANGFUSE_HOST are set. Eval runs trace every case; routine runs

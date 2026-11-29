@@ -124,25 +124,25 @@ output = "0"
 cache_read = "0"
 cache_write = "0"
 
-# Fast, low-cost investigator for interactive live demos with prefetched dossiers.
+# Fast, ultra-low-cost investigator for interactive live demos with prefetched dossiers.
 # DeepSeek: only synthetic or public data may be sent (CLAUDE.md).
 [profiles.openrouter-deepseek-demo]
 provider = "openrouter"
-model = "deepseek/deepseek-v4.1-flash-1017"
-max_output_tokens = 2000
+model = "deepseek/deepseek-v4-flash-0731"
+max_output_tokens = 16000
 
 [profiles.openrouter-deepseek-demo.prices]
-input = "0.15"
-output = "0.60"
-cache_read = "0.15"
-cache_write = "0.15"
+input = "0.0456"
+output = "0.27"
+cache_read = "0.035"
+cache_write = "0.0456"
 
 # Free independent checker from a separate model family for interactive live demos.
-# Reasoning models spend output tokens thinking before submitting, so give headroom.
+# Reasoning models spend output tokens thinking before submitting, so give full headroom.
 [profiles.openrouter-nemotron-demo]
 provider = "openrouter"
 model = "nvidia/nemotron-3-ultra-550b-a55b:free"
-max_output_tokens = 8000
+max_output_tokens = 16000
 
 [profiles.openrouter-nemotron-demo.prices]
 input = "0"

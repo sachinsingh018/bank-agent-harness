@@ -59,16 +59,16 @@ def test_effective_max_output_tokens() -> None:
 
 def test_repo_demo_limits_load_and_fall_back(tmp_path: Path) -> None:
     assert load_demo_limits() == HarnessLimits(
-        max_tool_steps=4,
-        max_total_tokens=35_000,
-        max_wall_seconds=35,
-        max_output_tokens_per_call=2_000,
+        max_tool_steps=6,
+        max_total_tokens=600_000,
+        max_wall_seconds=120,
+        max_output_tokens_per_call=16_000,
     )
     assert load_demo_reviewer_limits() == HarnessLimits(
-        max_tool_steps=1,
-        max_total_tokens=25_000,
-        max_wall_seconds=20,
-        max_output_tokens_per_call=8_000,
+        max_tool_steps=2,
+        max_total_tokens=300_000,
+        max_wall_seconds=90,
+        max_output_tokens_per_call=16_000,
     )
     minimal = _write(tmp_path, "[limits]\nmax_tool_steps = 5\n")
     assert load_demo_limits(minimal) == HarnessLimits(max_tool_steps=5)
