@@ -12,6 +12,43 @@ export const PATTERNS = [
   { key: "gather-scatter", label: "Gather-scatter" },
 ] as const;
 
+export const PATTERN_DEFINITIONS: Record<string, string> = {
+  "fan-out": "One source account sending rapid transfers to many recipients.",
+  "fan-in": "Many source accounts funneling transfers into one recipient.",
+  cycle: "Funds routed through a loop of accounts back toward the origin.",
+  "scatter-gather":
+    "Funds split from one source across intermediary accounts, then reconsolidated at a single destination.",
+  "gather-scatter":
+    "Funds collected from multiple sources into a hub account, then dispersed to multiple destinations.",
+  "FAN-OUT": "One source account sending rapid transfers to many recipients.",
+  "FAN-IN": "Many source accounts funneling transfers into one recipient.",
+  CYCLE: "Funds routed through a loop of accounts back toward the origin.",
+  "SCATTER-GATHER":
+    "Funds split from one source across intermediary accounts, then reconsolidated at a single destination.",
+  "GATHER-SCATTER":
+    "Funds collected from multiple sources into a hub account, then dispersed to multiple destinations.",
+};
+
+const TOOL_LABELS: Record<string, string> = {
+  prefetch_case_dossier: "Load initial alert, anchor profile, and counterparties",
+  get_alert: "Fetch alert metadata and seed transfers",
+  get_alert_transactions: "Page through transfers in the alert window",
+  get_transaction: "Inspect a single transfer record",
+  get_account: "Inspect account profile and activity summary",
+  get_account_history: "Query historical transfers for an account",
+  get_counterparties: "List direct upstream and downstream counterparties",
+  get_transaction_graph: "Trace multi-hop transfer graph",
+  sum_transfers: "Compute exact per-currency totals",
+  describe_detector: "Read monitoring rule parameters",
+  run_pattern_check: "Run structural pattern check on transfer set",
+  submit_findings: "Submit structured Pydantic findings",
+  submit_review: "Submit second-opinion review verdict",
+};
+
+export function toolLabel(name: string): string {
+  return TOOL_LABELS[name] ?? name.replaceAll("_", " ");
+}
+
 export type OutcomeKey = "escalate" | "close" | "person";
 
 export const OUTCOMES: { key: OutcomeKey; label: string }[] = [
@@ -44,10 +81,10 @@ export function outcomeMark(key: OutcomeKey): "escalate" | "close" | "review" {
 
 export const ACTOR_LABELS: Record<StepActor, string> = {
   rule: "Monitoring rule",
-  agent: "Agent",
-  tools: "Data tools",
-  harness: "Harness",
-  reviewer: "Reviewer agent",
+  agent: "Investigator agent",
+  tools: "Read-only MCP tools",
+  harness: "Harness (verifier & limits)",
+  reviewer: "Reviewer agent (second check)",
 };
 
 /** A run answered through a Claude Code session: tokens are estimates, cost is not measured. */
@@ -152,4 +189,60 @@ export function shortTs(ts: string): string {
 /** Total tokens, in and out, as a grouped number. */
 export function tokenText(tokensIn: number, tokensOut: number): string {
   return `${(tokensIn + tokensOut).toLocaleString("en-US")} tokens`;
+}
+
+function letterCode(index: number): string {
+  let n = index;
+  let out = "";
+  while (n >= 0) {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  }
+  return out;
+}
+
+/** Deterministic readable aliases ("Anchor account", "Account A", "Account B", ...) for graph nodes. */
+export function buildAccountAliases(
+  nodes: readonly { id: string; role?: string }[],
+): Map<string, string> {
+  const aliases = new Map<string, string>();
+  let seq = 0;
+  for (const node of nodes) {
+    if (aliases.has(node.id)) continue;
+    if (node.role === "anchor") {
+      aliases.set(node.id, "Anchor account");
+    } else {
+      aliases.set(node.id, `Account ${letterCode(seq++)}`);
+    }
+  }
+  return aliases;
+}
+
+export interface TransferDisplayInfo {
+  label: string;
+  detail: string;
+}
+
+/** Readable transfer labels ("Transfer 1 (5,832.55 Euro)") paired with raw IDs and accounts. */
+export function buildTransferInfo(
+  graph: FlowGraph,
+  aliases: ReadonlyMap<string, string>,
+): Map<number, TransferDisplayInfo> {
+  const info = new Map<number, TransferDisplayInfo>();
+  const all: { txn_id: number; ts: string; amount: string; currency: string; source: string; target: string }[] = [];
+  for (const edge of graph.edges) {
+    for (const t of edge.transfers ?? []) {
+      all.push({ ...t, source: edge.source, target: edge.target });
+    }
+  }
+  all.sort((a, b) => a.ts.localeCompare(b.ts) || a.txn_id - b.txn_id);
+  all.forEach((t, idx) => {
+    const fromName = aliases.get(t.source) ?? t.source;
+    const toName = aliases.get(t.target) ?? t.target;
+    info.set(t.txn_id, {
+      label: `Transfer ${idx + 1} (${amountText(t.amount, t.currency)})`,
+      detail: `Transfer ID ${t.txn_id} | ${fromName} (${t.source}) -> ${toName} (${t.target}) | ${shortTs(t.ts)}`,
+    });
+  });
+  return info;
 }

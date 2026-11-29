@@ -6,7 +6,15 @@ import { Attribution } from "../_ui/attribution";
 import { Contact } from "../_ui/contact";
 import { Guilloche } from "../_ui/guilloche";
 import { HarnessDiagram } from "../_ui/harness-diagram";
+import { Term } from "../_ui/term";
 import styles from "./about.module.css";
+
+const ABOUT_DEFINITIONS = {
+  scenarios:
+    "Deterministic SQL and graph rules that flag suspicious transfer shapes (fan-out, fan-in, cycle, scatter-gather, gather-scatter).",
+  makerChecker:
+    "Four-eyes pattern: a second, independent model audits close recommendations against its own checklist.",
+};
 
 export const metadata: Metadata = pageMeta(
   "Methodology | AML Alert Desk",
@@ -34,10 +42,11 @@ export default function AboutPage() {
 
         <ol className="steps" id="harness-steps">
           <li>
-            <strong>Scenarios raise an alert.</strong> Simple monitoring rules (scenarios) screen
-            the transfers and raise an alert when they match a known pattern, such as money
-            fanning out from one account to many. Rules are fast but produce many false
-            positives: most alerts turn out to be ordinary activity.
+            <strong>Scenarios raise an alert.</strong> Simple monitoring rules (
+            <Term definition={ABOUT_DEFINITIONS.scenarios}>scenarios</Term>) screen the transfers
+            and raise an alert when they match a known pattern, such as money fanning out from one
+            account to many. Rules are fast but produce many false positives: most alerts turn out
+            to be ordinary activity.
           </li>
           <li>
             <strong>The agent loop investigates with read-only tools.</strong> The agent asks for
@@ -55,7 +64,8 @@ export default function AboutPage() {
             automatically.
           </li>
           <li>
-            <strong>A reviewer agent takes a second look.</strong> A separate agent reads the
+            <strong>A reviewer agent takes a second look.</strong> A separate{" "}
+            <Term definition={ABOUT_DEFINITIONS.makerChecker}>maker-checker</Term> agent reads the
             answer and the evidence with its own checklist, like a second analyst. If it rejects
             the answer, or does not finish, the case is routed to an analyst.{" "}
             <span className={styles.honest}>

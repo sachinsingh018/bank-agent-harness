@@ -39,6 +39,10 @@ const DEFINITIONS = {
     "at it before it can be closed.",
   falsePositive:
     "An alert that turns out to be nothing: normal transfers that only looked suspicious.",
+  truePositive:
+    "An alert where at least half of the flagged transfers are labeled money laundering under strict ground truth.",
+  verifiers:
+    "Pure Python checks (Pydantic schema, DB citation lookup, exact currency arithmetic) that run with zero LLM calls before any reviewer or analyst sees the output.",
 };
 
 const STEPS: { icon: ReactNode; title: string; body: ReactNode }[] = [
@@ -68,9 +72,10 @@ const STEPS: { icon: ReactNode; title: string; body: ReactNode }[] = [
     title: "Code checks its work",
     body: (
       <>
-        Before anyone reads the answer, plain code checks it: every transfer it cites must exist
-        and every amount must add up. If not, it gets one retry, then a person takes over. If
-        the checks cannot run at all, the case goes straight to a person.
+        Before anyone reads the answer,{" "}
+        <Term definition={DEFINITIONS.verifiers}>deterministic verifiers</Term> check it: every
+        transfer it cites must exist and every amount must add up. If not, it gets one retry, then
+        a person takes over. If the checks cannot run at all, the case goes straight to a person.
       </>
     ),
   },
@@ -276,7 +281,8 @@ export default async function Home() {
                 <span className={`${styles.big} ${styles.missText} condensed`}>
                   {early.realClosed}
                 </span>{" "}
-                of {early.realTotal} true positives
+                of {early.realTotal}{" "}
+                <Term definition={DEFINITIONS.truePositive}>true positives</Term>
               </p>
               <CountBar part={early.realClosed} total={early.realTotal} tone="miss" />
               <p className="meta">True positives it would have closed.</p>

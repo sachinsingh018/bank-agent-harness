@@ -20,7 +20,19 @@ import { Attribution } from "../_ui/attribution";
 import { CountBar } from "../_ui/count-bar";
 import { Guilloche } from "../_ui/guilloche";
 import { ModelMark } from "../_ui/model-badge";
+import { Term } from "../_ui/term";
 import styles from "./results.module.css";
+
+const RESULTS_DEFINITIONS = {
+  heldOut:
+    "Alerts locked before prompt tuning, never used to iterate on agent instructions.",
+  strictTruth:
+    "An alert counts as a true positive only when at least 50% of its transfers are labeled money laundering.",
+  groundedClaims:
+    "Share of cited transfer IDs and amounts verified against the read-only database during that run.",
+  recall:
+    "Share of actual laundering alerts caught (escalated or routed to review) rather than closed.",
+};
 
 export const metadata: Metadata = pageMeta(
   "Performance | AML Alert Desk",
@@ -93,7 +105,7 @@ function ModelTable({ runs, caption }: { runs: ModelRunView[]; caption: string }
               Routed to analyst review
             </th>
             <th scope="col" className="num">
-              Grounded claims
+              <Term definition={RESULTS_DEFINITIONS.groundedClaims}>Grounded claims</Term>
             </th>
           </tr>
         </thead>
@@ -223,10 +235,14 @@ export default async function ResultsPage() {
         <h1>Performance</h1>
         {results && early && (
           <p className="lede">
-            The agent was scored on two sets of recorded alerts: held-out alerts it had never
+            The agent was scored on two sets of recorded alerts:{" "}
+            <Term definition={RESULTS_DEFINITIONS.heldOut}>held-out alerts</Term> it had never
             seen, and development alerts the prompts were tuned on. A false positive the agent
             closes saves analyst time; a true positive it closes is laundering that would go
-            unreported. Both are shown together, because one without the other would mislead.
+            unreported (reducing <Term definition={RESULTS_DEFINITIONS.recall}>recall</Term>). Both
+            are shown together under{" "}
+            <Term definition={RESULTS_DEFINITIONS.strictTruth}>strict truth</Term>, because one
+            without the other would mislead.
           </p>
         )}
       </header>

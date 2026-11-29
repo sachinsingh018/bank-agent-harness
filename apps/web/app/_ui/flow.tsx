@@ -100,17 +100,19 @@ const ROLE_WORDS: Record<FlowNode["role"], string> = {
   found: "found by the agent",
 };
 
-function edgeTitle(e: FlowEdge): string {
-  return `${e.source} paid ${e.target}: ${e.count} transfer${e.count === 1 ? "" : "s"}`;
+function edgeTitle(e: FlowEdge, aliases?: ReadonlyMap<string, string>): string {
+  const src = aliases?.get(e.source) ?? e.source;
+  const dst = aliases?.get(e.target) ?? e.target;
+  return `${src} paid ${dst}: ${e.count} transfer${e.count === 1 ? "" : "s"}`;
 }
 
 /** The edge in words with its amounts, for screen readers and the hover tooltip. */
-export function edgeAmountsText(e: FlowEdge): string {
+export function edgeAmountsText(e: FlowEdge, aliases?: ReadonlyMap<string, string>): string {
   const transfers = [...(e.transfers ?? [])].sort((a, b) => a.ts.localeCompare(b.ts));
-  if (transfers.length === 0) return edgeTitle(e);
+  if (transfers.length === 0) return edgeTitle(e, aliases);
   const shown = transfers.slice(0, 4).map((t) => `${amountText(t.amount, t.currency)} on ${shortTs(t.ts)}`);
   const more = transfers.length > shown.length ? `, and ${transfers.length - shown.length} more` : "";
-  return `${edgeTitle(e)}. ${shown.join("; ")}${more}`;
+  return `${edgeTitle(e, aliases)}. ${shown.join("; ")}${more}`;
 }
 
 function shortAccount(node: FlowNode): string {
@@ -126,6 +128,7 @@ export function FlowDiagram({
   highlight,
   motion = false,
   interactive,
+  aliases,
 }: {
   graph: FlowGraph;
   variant: Variant;
@@ -150,6 +153,8 @@ export function FlowDiagram({
     onEdgeFocus: (edgeId: string | null) => void;
     onEdgePin: (edgeId: string) => void;
   };
+  /** Optional readable names ("Anchor account", "Account A", ...) for nodes and edges. */
+  aliases?: ReadonlyMap<string, string>;
 }) {
   const visible = (step: number) => upTo === undefined || step <= upTo;
   const nodes = graph.nodes.filter((n) => visible(n.step));
@@ -232,7 +237,7 @@ export function FlowDiagram({
               </g>
             );
           }
-          const words = edgeAmountsText(e);
+          const words = edgeAmountsText(e, aliases);
           return (
             <g
               key={e.id}
@@ -275,7 +280,7 @@ export function FlowDiagram({
             .join(" ");
           return (
             <g key={n.id} className={classes} transform={`translate(${round(n.x)} ${round(n.y)})`}>
-              <title>{`Account ${shortAccount(n)}, ${ROLE_WORDS[n.role]}`}</title>
+              <title>{`${aliases?.get(n.id) ?? `Account ${shortAccount(n)}`} (${shortAccount(n)}), ${ROLE_WORDS[n.role]}`}</title>
               <circle r={radius(n, variant)} />
             </g>
           );
@@ -286,7 +291,7 @@ export function FlowDiagram({
           {nodes
             .filter((n) => n.role === "anchor")
             .map((n) => {
-              const text = shortAccount(n);
+              const text = aliases?.get(n.id) ?? shortAccount(n);
               const pillWidth = Math.max(40, text.length * 4.35 + 12);
               const pillHeight = 12;
               const yOffset = n.y > 45 ? -radius(n, variant) - pillHeight - 5 : radius(n, variant) + 5;

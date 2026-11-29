@@ -3,6 +3,7 @@
 
 import type { RunDetail } from "../../../lib/api";
 import { readFindings } from "../../../lib/format";
+import { buildAccountAliases } from "../../../lib/replay";
 import { ModelBadge, type BadgeFields } from "../../_ui/model-badge";
 import {
   AuditSection,
@@ -24,6 +25,12 @@ export function CaseFileView({
   const findings = readFindings(run.findings);
   const byId = new Map(run.cited_transfers.map((t) => [t.txn_id, t]));
   const missing = new Set(run.missing_txn_ids);
+  const aliases = buildAccountAliases(
+    run.cited_transfers.flatMap((t) => [
+      { id: `${t.from_account.bank}/${t.from_account.acct}` },
+      { id: `${t.to_account.bank}/${t.to_account.acct}` },
+    ]),
+  );
   return (
     <div className="case-grid">
       <div className="case-main">
@@ -44,7 +51,7 @@ export function CaseFileView({
             ) : (
               <ol className="claims">
                 {findings.claims.map((claim, i) => (
-                  <ClaimItem key={i} claim={claim} byId={byId} missing={missing} />
+                  <ClaimItem key={i} claim={claim} byId={byId} missing={missing} aliases={aliases} />
                 ))}
               </ol>
             )}

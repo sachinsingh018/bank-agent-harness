@@ -62,7 +62,7 @@ export function ProvenanceStrip({
         )}
         {provenance.ruleset_version && (
           <div>
-            <dt>Rules</dt>
+            <dt>Ruleset</dt>
             <dd>{provenance.ruleset_version}</dd>
           </div>
         )}
@@ -86,7 +86,8 @@ export function ProvenanceStrip({
         )}
       </dl>
       <p className={styles.line}>
-        The answer key was hidden from the agent.{" "}
+        The answer key was hidden from the agent. Ground-truth labels are withheld during
+        investigation.{" "}
         <a href={rawHref} download className={styles.download}>
           Download raw run (JSON)
         </a>

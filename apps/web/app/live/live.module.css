@@ -344,6 +344,13 @@
   color: var(--intaglio);
 }
 
+.casePatternDesc {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: var(--steel);
+}
+
 .caseVisual {
   display: flex;
   align-items: center;
@@ -716,10 +723,16 @@
 
 .stepBadges {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem 0.45rem;
   font-size: 0.74rem;
   color: var(--steel);
+}
+
+.stepToolLabel {
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .stepTool {
@@ -745,7 +758,13 @@
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  align-items: center;
+  gap: 0.4rem 0.55rem;
+}
+
+.chipItem {
+  display: inline-flex;
+  align-items: center;
 }
 
 .txnChip {

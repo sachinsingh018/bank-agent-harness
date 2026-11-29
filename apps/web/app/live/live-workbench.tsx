@@ -18,6 +18,7 @@ import {
 
 import type { CheckOut, FlowEdge, FlowGraph } from "../../lib/api";
 import {
+  checkDefinition,
   checkLabel,
   formatSeconds,
   formatTime,
@@ -39,16 +40,36 @@ import {
   type LiveCompleteEvent,
   type LiveDossierLoadedEvent,
   type LiveEvent,
+  type LiveFigureOut,
   type LiveStepEvent,
   type LiveVerifiersEvent,
   type QuotaStatus,
 } from "../../lib/live-types";
-import { patternLabel, reviewFailureText } from "../../lib/replay";
+import {
+  PATTERN_DEFINITIONS,
+  amountText,
+  buildAccountAliases,
+  buildTransferInfo,
+  patternLabel,
+  reviewFailureText,
+  toolLabel,
+  type TransferDisplayInfo,
+} from "../../lib/replay";
 import { FlowDiagram, edgeAmountsText } from "../_ui/flow";
 import { CheckResult, Meter, ReviewerWord } from "../_ui/marks";
 import { ModelMark } from "../_ui/model-badge";
+import { InfoRef, Term } from "../_ui/term";
 import styles from "./live.module.css";
 import { TurnstileWidget } from "./turnstile-widget";
+
+const LIVE_GLOSSARY = {
+  fourEyes:
+    "Dual-control banking rule: no automated system may close or escalate an alert alone; a human analyst must review and approve every decision.",
+  auditLog:
+    "Each event is inserted as an immutable row whose SHA-256 hash chains to the previous row, making tampering detectable.",
+  groundTruth:
+    "The answer-key table (transaction_labels) is blocked by a runtime SQL AST guard and static tests, so the agent can never peek at labels.",
+};
 
 const EMAIL_HREF = "mailto:sachinsingh018@gmail.com?subject=AML%20Alert%20Desk%20live%20demo";
 const LINKEDIN_HREF = "https://www.linkedin.com/in/sac108";
@@ -205,24 +226,95 @@ function maxGraphStep(graph: FlowGraph | null): number | undefined {
   return max > 0 ? max : undefined;
 }
 
+function formatFigureKind(fig: LiveFigureOut): string {
+  if (fig.kind === "count") return "Transfer count";
+  if (fig.kind === "sum") {
+    return fig.side ? `Sum (${fig.side})` : "Sum";
+  }
+  return fig.kind;
+}
+
+function formatFigureValue(fig: LiveFigureOut): string {
+  if (fig.currency) return amountText(fig.value, fig.currency);
+  return fig.value;
+}
+
 function ChecksList({ checks }: { checks: CheckOut[] }) {
   return (
     <ul className="checks">
-      {checks.map((c) => (
-        <li key={c.name}>
-          <span>{checkLabel(c.name)}</span>
-          <CheckResult passed={c.passed} />
-          {c.errors.length > 0 && (
-            <span className="errors">
-              <ul>
-                {c.errors.map((e, i) => (
-                  <li key={i}>{e}</li>
-                ))}
-              </ul>
-            </span>
-          )}
-        </li>
-      ))}
+      {checks.map((c) => {
+        const label = checkLabel(c.name);
+        const def = checkDefinition(c.name);
+        return (
+          <li key={c.name}>
+            <span>{def ? <Term definition={def}>{label}</Term> : label}</span>
+            <CheckResult passed={c.passed} />
+            {c.errors.length > 0 && (
+              <span className="errors">
+                <ul>
+                  {c.errors.map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
+                </ul>
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function LiveTxnChips({
+  ids,
+  label,
+  transferInfo,
+  fromBoard,
+  pinnedTxn,
+  onHover,
+  onPin,
+}: {
+  ids: number[];
+  label: string;
+  transferInfo: ReadonlyMap<number, TransferDisplayInfo>;
+  fromBoard: ReadonlySet<number>;
+  pinnedTxn: number | null;
+  onHover: (ids: number[] | null) => void;
+  onPin: (id: number | null) => void;
+}) {
+  if (ids.length === 0) return null;
+  const shown = ids.slice(0, MAX_CHIPS);
+  return (
+    <ul className={styles.chipRow} aria-label={label}>
+      {shown.map((id, idx) => {
+        const meta = transferInfo.get(id);
+        const text = meta?.label ?? `Transfer ${idx + 1}`;
+        const detail = meta?.detail ?? `Transfer ID ${id}`;
+        return (
+          <li key={id} className={styles.chipItem}>
+            <button
+              type="button"
+              className={`${styles.txnChip}${fromBoard.has(id) ? ` ${styles.txnChipLit}` : ""}`}
+              aria-pressed={pinnedTxn === id}
+              onMouseEnter={() => onHover([id])}
+              onMouseLeave={() => onHover(null)}
+              onFocus={() => onHover([id])}
+              onBlur={() => onHover(null)}
+              onClick={() => onPin(pinnedTxn === id ? null : id)}
+            >
+              {text}
+            </button>
+            <InfoRef
+              label={null}
+              detail={detail}
+              labelAria={`Show raw transfer ID for ${text}`}
+            />
+          </li>
+        );
+      })}
+      {ids.length > shown.length && (
+        <li className="meta">and {ids.length - shown.length} more</li>
+      )}
     </ul>
   );
 }
@@ -557,6 +649,17 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
     (needsTurnstileWidget && !turnstileToken);
 
   const activeGraph = run.graph ?? selectedCase?.preview_graph ?? null;
+  const accountAliases = useMemo(
+    () => (activeGraph ? buildAccountAliases(activeGraph.nodes) : new Map<string, string>()),
+    [activeGraph],
+  );
+  const transferInfo = useMemo(
+    () =>
+      activeGraph
+        ? buildTransferInfo(activeGraph, accountAliases)
+        : new Map<number, TransferDisplayInfo>(),
+    [activeGraph, accountAliases],
+  );
   const activeCase =
     cases.find((c) => c.alert_id === (run.alertId ?? selectedId)) ?? selectedCase;
   const boardEdge = focusEdge ?? pinnedEdge;
@@ -739,7 +842,8 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
         <div className={styles.pickerHead}>
           <h2 id="picker-title">1. Pick a synthetic alert to investigate</h2>
           <span className="meta">
-            {cases.length} curated alerts, read-only database tools, zero ground-truth leakage
+            {cases.length} curated alerts, read-only database tools,{" "}
+            <Term definition={LIVE_GLOSSARY.groundTruth}>zero ground-truth leakage</Term>
           </span>
         </div>
 
@@ -760,6 +864,7 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                     <span className={styles.patternTag}>{patternLabel(card.detector)}</span>
                     {selected && <span className={styles.selectedTag}>Selected</span>}
                   </div>
+                  <p className={styles.casePatternDesc}>{card.detector_label}</p>
                   <div className={styles.caseVisual} aria-hidden="true">
                     {card.preview_graph ? (
                       <FlowDiagram
@@ -776,7 +881,7 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                   <p className={styles.caseMeta}>
                     <span>{card.txn_count} transfers</span>
                     <span>{card.account_count} accounts</span>
-                    <span>Anchor {card.anchor}</span>
+                    <span>Flagged {card.anchor}</span>
                   </p>
                 </button>
               </li>
@@ -788,14 +893,27 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
       <section className={styles.launchBar} aria-label="Launch live investigation">
         <div className={styles.launchSummary}>
           <p className={styles.launchTitle}>
-            {selectedCase
-              ? `${patternLabel(selectedCase.detector)} (${selectedCase.alert_id})`
-              : "Select an alert above"}
+            {selectedCase ? (
+              <>
+                {PATTERN_DEFINITIONS[selectedCase.detector] ? (
+                  <Term definition={PATTERN_DEFINITIONS[selectedCase.detector]}>
+                    {patternLabel(selectedCase.detector)}
+                  </Term>
+                ) : (
+                  patternLabel(selectedCase.detector)
+                )}{" "}
+                ({selectedCase.alert_id})
+              </>
+            ) : (
+              "Select an alert above"
+            )}
           </p>
           <p className={styles.launchSub}>
             {selectedCase
-              ? `${selectedCase.txn_count} transfers across ${selectedCase.account_count} accounts. Runs read-only SQL queries, code verifiers, and${
-                  includeReviewer ? " NVIDIA Nemotron review." : " no second-opinion review."
+              ? `${selectedCase.detector_label}. ${selectedCase.txn_count} transfers across ${selectedCase.account_count} accounts. Runs read-only SQL tools, deterministic Python checks, and${
+                  includeReviewer
+                    ? " NVIDIA Nemotron review on close recommendations."
+                    : " no second-opinion review."
                 }`
               : "Choose any of the curated synthetic bank alerts."}
           </p>
@@ -896,11 +1014,11 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
           >
             <span className={styles.stageNum}>1</span>
             <span className={styles.stageText}>
-              <span>Prefetch dossier</span>
+              <span>Prefetch case dossier</span>
               <span className={styles.stageSub}>
                 {run.dossier
                   ? `${run.dossier.seen_txn_count} transfers loaded`
-                  : "Deterministic SQL"}
+                  : "Alert, account & counterparties"}
               </span>
             </span>
           </li>
@@ -919,8 +1037,8 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
               <span>DeepSeek investigates</span>
               <span className={styles.stageSub}>
                 {run.steps.length > 0
-                  ? `${run.steps.filter((s) => s.kind === "tool_call").length} tool calls`
-                  : "Read-only tools"}
+                  ? `${run.steps.filter((s) => s.kind === "tool_call").length} read-only tool calls`
+                  : "Queries ledger tools"}
               </span>
             </span>
           </li>
@@ -936,13 +1054,13 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
           >
             <span className={styles.stageNum}>3</span>
             <span className={styles.stageText}>
-              <span>Code verifiers</span>
+              <span>Deterministic code checks</span>
               <span className={styles.stageSub}>
                 {run.makerVerifiers
                   ? run.makerVerifiers.passed
                     ? `${run.makerVerifiers.checks.length} checks passed`
                     : "Issue flagged"
-                  : "Citations & math"}
+                  : "Citations, math & scope"}
               </span>
             </span>
           </li>
@@ -960,17 +1078,21 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
           >
             <span className={styles.stageNum}>4</span>
             <span className={styles.stageText}>
-              <span>Nemotron checker</span>
+              <span>Nemotron second check</span>
               <span className={styles.stageSub}>
                 {!run.includeReviewer
                   ? "Skipped by toggle"
                   : run.checkerDone
                     ? run.checkerDone.fallback_used
-                      ? "Graceful fallback"
-                      : run.checkerDone.verdict ?? "Complete"
+                      ? "Fallback preserved"
+                      : run.checkerDone.verdict === "approve"
+                        ? "Approved"
+                        : run.checkerDone.verdict === "reject"
+                          ? "Rejected"
+                          : "Complete"
                     : run.checkerStarted
                       ? "Reviewing close..."
-                      : "On close verdicts"}
+                      : "Checks close verdicts"}
               </span>
             </span>
           </li>
@@ -999,75 +1121,59 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                       <div className={styles.stepHead}>
                         <span className={styles.stepTitle}>Case dossier prefetched</span>
                         <span className={styles.stepBadges}>
-                          <span className={styles.stepTool}>prefetch_case_dossier</span>
+                          <span className={styles.stepToolLabel}>
+                            {toolLabel("prefetch_case_dossier")}
+                          </span>
+                          <code className={styles.stepTool}>prefetch_case_dossier</code>
                           <span>{run.dossier.seen_txn_count} transfers</span>
                         </span>
                       </div>
                       <p className={styles.stepExplain}>
-                        Loaded alert metadata, anchor account history, and counterparties in one
-                        read-only SQL pass before the first model turn.
+                        Loaded the triggering alert, monitoring rule thresholds, flagged account
+                        summary, and direct counterparties in one read-only SQL pass before the
+                        first model turn.
                       </p>
                     </li>
                   )}
 
-                  {run.steps.map((step) => {
-                    const shownIds = step.txn_ids.slice(0, MAX_CHIPS);
-                    return (
-                      <li
-                        key={`${step.index}-${step.kind}-${step.tool}`}
-                        className={`${styles.stepItem} ${
-                          step.phase === "reviewer"
-                            ? styles.stepItemReviewer
-                            : styles.stepItemMaker
+                  {run.steps.map((step) => (
+                    <li
+                      key={`${step.index}-${step.kind}-${step.tool}`}
+                      className={`${styles.stepItem} ${
+                        step.phase === "reviewer"
+                          ? styles.stepItemReviewer
+                          : styles.stepItemMaker
+                      }`}
+                    >
+                      <div className={styles.stepHead}>
+                        <span className={styles.stepTitle}>{step.title}</span>
+                        <span className={styles.stepBadges}>
+                          <span>{step.phase === "reviewer" ? "Nemotron" : "DeepSeek"}</span>
+                          <span className={styles.stepToolLabel}>{toolLabel(step.tool)}</span>
+                          <code className={styles.stepTool}>{step.tool}</code>
+                          {step.duration_ms !== null && (
+                            <span>{formatMs(step.duration_ms)}</span>
+                          )}
+                        </span>
+                      </div>
+                      <p
+                        className={`${styles.stepExplain}${
+                          step.ok === false ? " word-failed" : ""
                         }`}
                       >
-                        <div className={styles.stepHead}>
-                          <span className={styles.stepTitle}>{step.title}</span>
-                          <span className={styles.stepBadges}>
-                            <span>{step.phase === "reviewer" ? "Nemotron" : "DeepSeek"}</span>
-                            <span className={styles.stepTool}>{step.tool}</span>
-                            {step.duration_ms !== null && (
-                              <span>{formatMs(step.duration_ms)}</span>
-                            )}
-                          </span>
-                        </div>
-                        <p
-                          className={`${styles.stepExplain}${
-                            step.ok === false ? " word-failed" : ""
-                          }`}
-                        >
-                          {step.explanation}
-                        </p>
-                        {shownIds.length > 0 && (
-                          <ul className={styles.chipRow} aria-label="Transfers in this step">
-                            {shownIds.map((id) => (
-                              <li key={id}>
-                                <button
-                                  type="button"
-                                  className={`${styles.txnChip}${
-                                    fromBoard.has(id) ? ` ${styles.txnChipLit}` : ""
-                                  }`}
-                                  aria-pressed={pinnedTxn === id}
-                                  onMouseEnter={() => setHoverTxns([id])}
-                                  onMouseLeave={() => setHoverTxns(null)}
-                                  onFocus={() => setHoverTxns([id])}
-                                  onBlur={() => setHoverTxns(null)}
-                                  onClick={() => setPinnedTxn(pinnedTxn === id ? null : id)}
-                                >
-                                  transfer {id}
-                                </button>
-                              </li>
-                            ))}
-                            {step.txn_ids.length > shownIds.length && (
-                              <li className="meta">
-                                +{step.txn_ids.length - shownIds.length} more
-                              </li>
-                            )}
-                          </ul>
-                        )}
-                      </li>
-                    );
-                  })}
+                        {step.explanation}
+                      </p>
+                      <LiveTxnChips
+                        ids={step.txn_ids}
+                        label="Transfers in this step"
+                        transferInfo={transferInfo}
+                        fromBoard={fromBoard}
+                        pinnedTxn={pinnedTxn}
+                        onHover={setHoverTxns}
+                        onPin={setPinnedTxn}
+                      />
+                    </li>
+                  ))}
 
                   {isRunning && (
                     <li className={styles.waitingRow}>
@@ -1135,13 +1241,18 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                   if (!review) {
                     return (
                       <p className="meta">
-                        Checking DeepSeek&apos;s close recommendation in a single grounded review
-                        pass.
+                        Independent second-opinion model checking DeepSeek&apos;s close
+                        recommendation against the prefetched dossier to catch missed laundering
+                        signals.
                       </p>
                     );
                   }
                   return (
                     <>
+                      <p className="meta">
+                        Independent second-opinion check run whenever DeepSeek recommends closing
+                        an alert. If it rejects, the case routes straight to a human analyst.
+                      </p>
                       {review.fallback_used && (
                         <p className="meta">
                           Second-opinion model hit a transient error (
@@ -1198,7 +1309,18 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                 <h2 id="live-findings-title">Findings and cited evidence</h2>
                 {run.complete.typology && (
                   <p className="meta">
-                    Detected typology: <strong>{run.complete.typology}</strong>
+                    Classified typology:{" "}
+                    <strong>
+                      {run.complete.typology === "NONE" ? (
+                        "NONE (no money laundering pattern detected)"
+                      ) : PATTERN_DEFINITIONS[run.complete.typology] ? (
+                        <Term definition={PATTERN_DEFINITIONS[run.complete.typology]}>
+                          {run.complete.typology}
+                        </Term>
+                      ) : (
+                        run.complete.typology
+                      )}
+                    </strong>
                   </p>
                 )}
                 {run.complete.narrative && (
@@ -1220,36 +1342,20 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                             <span className="statement">{c.statement}</span>
                             <span className="meta">
                               {selectedClaim === i
-                                ? "Highlighted in network"
-                                : "Highlight in network"}
-                              : {c.txn_ids.length} transfer{c.txn_ids.length === 1 ? "" : "s"}
+                                ? "Shown in the network"
+                                : "Show in the network"}
+                              : {c.txn_ids.length} transfer{c.txn_ids.length === 1 ? "" : "s"} cited
                             </span>
                           </button>
-                          {c.txn_ids.length > 0 && (
-                            <ul
-                              className={styles.chipRow}
-                              aria-label={`Transfers cited by claim ${i + 1}`}
-                            >
-                              {c.txn_ids.slice(0, MAX_CHIPS).map((id) => (
-                                <li key={id}>
-                                  <button
-                                    type="button"
-                                    className={`${styles.txnChip}${
-                                      fromBoard.has(id) ? ` ${styles.txnChipLit}` : ""
-                                    }`}
-                                    aria-pressed={pinnedTxn === id}
-                                    onMouseEnter={() => setHoverTxns([id])}
-                                    onMouseLeave={() => setHoverTxns(null)}
-                                    onFocus={() => setHoverTxns([id])}
-                                    onBlur={() => setHoverTxns(null)}
-                                    onClick={() => setPinnedTxn(pinnedTxn === id ? null : id)}
-                                  >
-                                    transfer {id}
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
+                          <LiveTxnChips
+                            ids={c.txn_ids}
+                            label={`Transfers cited by claim ${i + 1}`}
+                            transferInfo={transferInfo}
+                            fromBoard={fromBoard}
+                            pinnedTxn={pinnedTxn}
+                            onHover={setHoverTxns}
+                            onPin={setPinnedTxn}
+                          />
                         </li>
                       ))}
                     </ol>
@@ -1259,23 +1365,26 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                 {run.complete.figures.length > 0 && (
                   <>
                     <h3>Verified figures</h3>
+                    <p className="meta">
+                      Every sum and count below was recalculated in Python directly from the cited
+                      transfers in Postgres.
+                    </p>
                     <table className={styles.figureTable}>
                       <thead>
                         <tr>
-                          <th>Type</th>
-                          <th>Value</th>
+                          <th>Metric</th>
+                          <th>Verified value</th>
                           <th>Transfers</th>
                         </tr>
                       </thead>
                       <tbody>
                         {run.complete.figures.map((fig, i) => (
                           <tr key={i}>
-                            <td>{fig.kind}</td>
+                            <td>{formatFigureKind(fig)}</td>
+                            <td>{formatFigureValue(fig)}</td>
                             <td>
-                              {fig.value}
-                              {fig.currency ? ` ${fig.currency}` : ""}
+                              {fig.txn_ids.length} transfer{fig.txn_ids.length === 1 ? "" : "s"}
                             </td>
-                            <td>{fig.txn_ids.length}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1294,7 +1403,9 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                   </div>
                   <div className={styles.telemetryItem}>
                     <dt>Tokens</dt>
-                    <dd>
+                    <dd
+                      title={`${run.complete.input_tokens.toLocaleString("en-US")} input, ${run.complete.output_tokens.toLocaleString("en-US")} output`}
+                    >
                       {(run.complete.input_tokens + run.complete.output_tokens).toLocaleString(
                         "en-US",
                       )}
@@ -1307,9 +1418,13 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                 </dl>
 
                 <p className={styles.humanNotice}>
-                  Four-eyes safeguard: this live sandbox runs strictly read-only. In production,
-                  every close or escalate recommendation waits for a human analyst&apos;s approval
-                  in an append-only, hash-chained audit log.
+                  <Term definition={LIVE_GLOSSARY.fourEyes}>Four-eyes safeguard</Term>: this live
+                  sandbox runs strictly read-only. In production, every close or escalate
+                  recommendation waits for a human analyst&apos;s approval in an{" "}
+                  <Term definition={LIVE_GLOSSARY.auditLog}>
+                    append-only, hash-chained audit log
+                  </Term>
+                  .
                 </p>
               </section>
             )}
@@ -1340,6 +1455,7 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                     freshStep={run.freshStep}
                     highlight={highlightTxns}
                     motion={!reducedMotion && isRunning}
+                    aliases={accountAliases}
                     interactive={{
                       idBase: "live-flow",
                       description:
@@ -1360,7 +1476,7 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
 
               <p className={styles.edgeReadout} aria-live="polite">
                 {shownEdge
-                  ? edgeAmountsText(shownEdge)
+                  ? edgeAmountsText(shownEdge, accountAliases)
                   : "Hover or click a link in the network to inspect transfer amounts."}
               </p>
 
@@ -1369,7 +1485,7 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                   <svg viewBox="-6 -6 12 12" aria-hidden="true">
                     <circle r="4.5" className="lg-anchor" />
                   </svg>
-                  flagged anchor
+                  account the rule flagged
                 </li>
                 <li>
                   <svg viewBox="-6 -6 12 12" aria-hidden="true">
@@ -1381,13 +1497,13 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                   <svg viewBox="-6 -6 12 12" aria-hidden="true">
                     <circle r="3.5" className="lg-found" />
                   </svg>
-                  found by agent
+                  found by the agent
                 </li>
                 <li>
                   <svg viewBox="0 0 18 8" aria-hidden="true">
                     <path d="M1 4h16" className="lg-hot" />
                   </svg>
-                  cited / focused
+                  cited or focused
                 </li>
               </ul>
             </div>
@@ -1402,22 +1518,38 @@ export function LiveWorkbench({ cases }: { cases: LiveCaseCardView[] }) {
                       {saysLabel(verdictKind)}
                     </p>
                     {run.complete.confidence !== null && (
-                      <span className="number condensed">
+                      <span
+                        className="number condensed"
+                        aria-label={`confidence ${run.complete.confidence.toFixed(2)}`}
+                      >
                         {run.complete.confidence.toFixed(2)}
                       </span>
                     )}
                   </div>
                   {run.complete.confidence !== null && (
-                    <Meter value={run.complete.confidence} kind={verdictKind} />
+                    <>
+                      <Meter value={run.complete.confidence} kind={verdictKind} />
+                      <div className="meter-scale" aria-hidden="true">
+                        <span className="zero">0</span>
+                        <span className="half">0.5 decision line</span>
+                        <span className="one">1</span>
+                      </div>
+                      <p className="meta">
+                        Confidence is the agent&apos;s estimate that the alert is a true positive
+                        (actual money laundering). At 0.5 or above it must escalate; below 0.5 it
+                        must close.
+                      </p>
+                    </>
                   )}
                   {run.complete.status === "human_review" ? (
                     <p className="board-route word-review">
                       <span className="mark review" aria-hidden="true" />
-                      Routed to analyst review: {reasonLabel(run.complete.reason)}
+                      Routed to analyst review ({reasonLabel(run.complete.reason)}). Blocked from
+                      auto-closing; requires human review.
                     </p>
                   ) : (
                     <p className="board-route">
-                      Recommended. An analyst approves or rejects it.
+                      Recommended. A human analyst still approves or rejects it.
                     </p>
                   )}
                 </div>

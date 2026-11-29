@@ -5,8 +5,17 @@ import { getShowcase } from "../../lib/data";
 import { STATIC_LIVE_CASES, type LiveCaseCardView } from "../../lib/live-types";
 import { pageMeta } from "../../lib/meta";
 import { Contact } from "../_ui/contact";
+import { Term } from "../_ui/term";
 import { LiveWorkbench } from "./live-workbench";
 import styles from "./live.module.css";
+
+const LIVE_TERMS = {
+  aml: "Anti-Money Laundering: automated bank monitoring that flags transfer shapes commonly used to disguise illicit funds.",
+  verifiers:
+    "Plain Python checks that run after every model output to verify every cited transfer ID, currency amount, sum, and alert link against Postgres.",
+  close:
+    "Recommending to dismiss an alert as ordinary activity (a false alarm). Because missing real laundering is costly, an independent model double-checks close verdicts.",
+};
 
 export const metadata: Metadata = pageMeta(
   "Live demo: run the AML investigation agent on a synthetic bank alert",
@@ -59,9 +68,13 @@ export default async function LivePage() {
         <p className="eyebrow">Live agent sandbox</p>
         <h1>Run a live AML investigation</h1>
         <p className={styles.headerLede}>
-          Pick a synthetic bank alert below to run the real investigation harness live. DeepSeek
-          inspects read-only accounts and transfers, plain Python verifies every cited figure, and
-          NVIDIA Nemotron checks close recommendations before any human sees the verdict.
+          Pick a synthetic bank alert below to watch the real{" "}
+          <Term definition={LIVE_TERMS.aml}>AML</Term> investigation harness run live. DeepSeek
+          queries read-only accounts and transfers,{" "}
+          <Term definition={LIVE_TERMS.verifiers}>deterministic Python checks</Term> verify every
+          cited ID and amount against Postgres, and NVIDIA Nemotron double-checks{" "}
+          <Term definition={LIVE_TERMS.close}>close recommendations</Term> before a human analyst
+          makes the final call.
         </p>
       </header>
 

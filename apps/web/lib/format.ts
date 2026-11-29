@@ -178,18 +178,79 @@ export function saysLabel(kind: SaysKind): string {
   return "No answer";
 }
 
-/** Human review reasons in plain words. */
+const REASON_LABELS: Record<string, string> = {
+  verifier_failed: "deterministic check failed after 1 retry",
+  verifier_error: "deterministic verifier errored",
+  schema_failed: "output schema invalid after 1 retry",
+  limit_steps: "step budget reached",
+  limit_tokens: "token budget reached",
+  limit_time: "time limit reached",
+  limit_output: "output token cap reached",
+  refusal: "model declined to answer",
+  model_error: "upstream model request failed",
+  no_answer: "model finished without submitting findings",
+  tool_failure: "read-only database tool failed",
+  internal_error: "unexpected harness error",
+  reviewer_failed: "reviewer agent did not finish",
+  reviewer_rejected: "reviewer agent rejected recommendation",
+};
+
+const CHECK_LABELS: Record<string, string> = {
+  citations: "Citation grounding",
+  grounded_citations: "Citation grounding",
+  arithmetic: "Arithmetic verification",
+  arithmetic_figures: "Arithmetic verification",
+  alert_membership: "Alert scope check",
+  schema: "Output schema check",
+};
+
+const CHECK_DEFINITIONS: Record<string, string> = {
+  citations:
+    "Verifies that every cited transfer ID exists in the read-only ledger and was actually retrieved during this run.",
+  grounded_citations:
+    "Verifies that every cited transfer ID exists in the read-only ledger and was actually retrieved during this run.",
+  arithmetic:
+    "Recalculates every cited amount, currency, sum, and transfer count directly against the stored ledger.",
+  arithmetic_figures:
+    "Recalculates every cited amount, currency, sum, and transfer count directly against the stored ledger.",
+  alert_membership:
+    "Confirms that escalation claims cite at least one transfer belonging to the original alert.",
+  schema:
+    "Validates that the agent output matches the strict Pydantic findings schema with no malformed fields.",
+};
+
+const AUDIT_EVENT_LABELS: Record<string, string> = {
+  proposal_created: "Recommendation proposed (pending human approval)",
+  human_review_created: "Routed to human review",
+  approved: "Approved by analyst",
+  rejected: "Rejected by analyst",
+  approved_with_edits: "Approved with edits by analyst",
+};
+
+/** Human review reasons in plain, exact technical words. */
 export function reasonLabel(reason: string | null): string {
-  return reason ? reason.replaceAll("_", " ") : "no reason recorded";
+  if (!reason) return "no reason recorded";
+  return REASON_LABELS[reason] ?? reason.replaceAll("_", " ");
 }
 
-/** Verifier names in user words ("Checks", not "verifiers"). */
+/** Verifier names in clear technical words. */
 export function checkLabel(name: string): string {
-  return name.replaceAll("_", " ");
+  return CHECK_LABELS[name] ?? name.replaceAll("_", " ");
+}
+
+/** Short technical definition for a deterministic verifier, when known. */
+export function checkDefinition(name: string): string | null {
+  return CHECK_DEFINITIONS[name] ?? null;
+}
+
+/** Audit log event names in clear technical words. */
+export function auditEventLabel(event: string): string {
+  return AUDIT_EVENT_LABELS[event] ?? event.replaceAll("_", " ");
 }
 
 export function actorLabel(actor: string): string {
   if (actor.startsWith("human:")) return actor.slice("human:".length);
+  if (actor === "agent-runner") return "Harness (agent runner)";
   return actor.replaceAll("_", " ");
 }
 

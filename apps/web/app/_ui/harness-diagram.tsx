@@ -22,15 +22,15 @@ const SIDE_W = 104;
 const H = 56;
 
 const BOXES: Box[] = [
-  { id: "alert", x: MAIN_X, y: 8, w: MAIN_W, h: H, title: "Alert", caption: "a rule flags transfers", kind: "alert" },
-  { id: "loop", x: MAIN_X, y: 104, w: MAIN_W, h: H, title: "Agent loop", caption: "plans, asks, answers", kind: "agent" },
-  { id: "tools", x: SIDE_X, y: 104, w: SIDE_W, h: H, title: "Tools", caption: "read only", kind: "tool" },
-  { id: "checks", x: MAIN_X, y: 200, w: MAIN_W, h: H, title: "Verifiers", caption: "shape, citations, sums", kind: "check" },
-  { id: "reviewer", x: MAIN_X, y: 296, w: MAIN_W, h: H, title: "Reviewer agent", caption: "second look, own checklist", kind: "reviewer" },
-  { id: "human", x: MAIN_X, y: 392, w: MAIN_W, h: H, title: "Human approval", caption: "an analyst decides", kind: "human" },
-  { id: "audit", x: MAIN_X, y: 488, w: MAIN_W, h: H, title: "Audit trail", caption: "append-only log", kind: "audit" },
+  { id: "alert", x: MAIN_X, y: 8, w: MAIN_W, h: H, title: "Alert", caption: "rule flags pattern", kind: "alert" },
+  { id: "loop", x: MAIN_X, y: 104, w: MAIN_W, h: H, title: "Agent loop", caption: "plans, queries, submits", kind: "agent" },
+  { id: "tools", x: SIDE_X, y: 104, w: SIDE_W, h: H, title: "Tools", caption: "read-only MCP", kind: "tool" },
+  { id: "checks", x: MAIN_X, y: 200, w: MAIN_W, h: H, title: "Verifiers", caption: "schema, citations, math", kind: "check" },
+  { id: "reviewer", x: MAIN_X, y: 296, w: MAIN_W, h: H, title: "Reviewer agent", caption: "maker-checker review", kind: "reviewer" },
+  { id: "human", x: MAIN_X, y: 392, w: MAIN_W, h: H, title: "Human approval", caption: "analyst decides", kind: "human" },
+  { id: "audit", x: MAIN_X, y: 488, w: MAIN_W, h: H, title: "Audit trail", caption: "append-only hash log", kind: "audit" },
   { id: "trace", x: SIDE_X, y: 200, w: SIDE_W, h: 152, title: "Tracing", caption: "every call", kind: "meta" },
-  { id: "evals", x: SIDE_X, y: 392, w: SIDE_W, h: 152, title: "Evals", caption: "fixed alert sets", kind: "meta" },
+  { id: "evals", x: SIDE_X, y: 392, w: SIDE_W, h: 152, title: "Evals", caption: "versioned alert sets", kind: "meta" },
 ];
 
 const KIND_CLASS: Record<Box["kind"], string> = {

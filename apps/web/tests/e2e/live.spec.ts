@@ -202,13 +202,23 @@ test("live page renders 8 curated alerts and streams a mocked SSE investigation"
   await expect(page.getByTestId("live-steps")).toContainText(
     "Checked counterparty links for 7675/8093BA230",
   );
-  await expect(page.getByTestId("live-verifiers")).toContainText("grounded citations");
+  await expect(page.getByTestId("live-steps")).toContainText(
+    "List direct upstream and downstream counterparties",
+  );
+  await expect(page.getByTestId("live-steps")).toContainText("Transfer 1 (4,500.00 USD)");
+  await expect(page.getByTestId("live-verifiers")).toContainText("Citation grounding");
   await expect(page.getByTestId("live-checker")).toContainText("approved");
+  await expect(page.getByTestId("live-findings")).toContainText(
+    "NONE (no money laundering pattern detected)",
+  );
   await expect(page.getByTestId("live-findings")).toContainText(
     "Transfers match regular scheduled disbursements",
   );
+  await expect(page.getByTestId("live-findings")).toContainText("Sum (sent)");
+  await expect(page.getByTestId("live-findings")).toContainText("8,900.00 USD");
   await expect(page.getByTestId("live-verdict")).toContainText("Close");
   await expect(page.getByTestId("live-verdict")).toContainText("0.84");
+  await expect(page.getByTestId("live-verdict")).toContainText("0.5 decision line");
 });
 
 test("live page shows quota exhausted callout with replay and contact links on 429", async ({

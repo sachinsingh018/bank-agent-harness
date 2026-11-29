@@ -49,3 +49,29 @@
 .tip[hidden] {
   display: none;
 }
+
+.supBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: super;
+  width: 1.15em;
+  height: 1.15em;
+  margin-left: 0.2em;
+  padding: 0;
+  border: 1px solid var(--intaglio);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--intaglio);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68em;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.supBtn:hover,
+.supBtn[aria-expanded="true"] {
+  background: var(--intaglio);
+  color: var(--surface);
+}

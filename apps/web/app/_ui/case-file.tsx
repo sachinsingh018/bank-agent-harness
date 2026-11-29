@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { RunDetail, TransferRecord } from "../../lib/api";
 import {
   actorLabel,
+  auditEventLabel,
   checkLabel,
   findingText,
   formatSeconds,
@@ -17,8 +18,9 @@ import {
   type CitedAmount,
   type Claim,
 } from "../../lib/format";
-import { isRelay } from "../../lib/replay";
+import { PATTERN_DEFINITIONS, isRelay } from "../../lib/replay";
 import { CheckResult, Meter, ReviewerWord } from "./marks";
+import { Term } from "./term";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -69,15 +71,21 @@ export function Verdict({ run }: { run: RunDetail }) {
       )}
       {typology && typology !== "NONE" && (
         <p>
-          <span className="typology">{typology}</span>{" "}
-          <span className="meta">pattern named by the agent</span>
+          <span className="typology">
+            {PATTERN_DEFINITIONS[typology] ? (
+              <Term definition={PATTERN_DEFINITIONS[typology]}>{typology}</Term>
+            ) : (
+              typology
+            )}
+          </span>{" "}
+          <span className="meta">typology classified by the agent</span>
         </p>
       )}
       {run.status === "human_review" && (
         <p className="notice error">
           <span className="mark review" aria-hidden="true" />
-          Routed to analyst review: {reasonLabel(run.reason)}. The agent never closes a case like this
-          on its own.
+          Routed to analyst review ({reasonLabel(run.reason)}). Blocked from auto-closing; requires
+          human review.
         </p>
       )}
     </section>
@@ -90,15 +98,27 @@ function quotedFor(amounts: CitedAmount[], txnId: number): CitedAmount[] {
   return amounts.filter((a) => a.txn_id === txnId);
 }
 
-export function Strip({ transfer, quoted }: { transfer: TransferRecord; quoted: CitedAmount[] }) {
+export function Strip({
+  transfer,
+  quoted,
+  aliases,
+}: {
+  transfer: TransferRecord;
+  quoted: CitedAmount[];
+  aliases?: ReadonlyMap<string, string>;
+}) {
   const t = transfer;
+  const fromRaw = account(t.from_account);
+  const toRaw = account(t.to_account);
+  const fromName = aliases?.get(fromRaw) ?? fromRaw;
+  const toName = aliases?.get(toRaw) ?? toRaw;
   return (
     <details className="strip">
-      <summary>
+      <summary title={`Transfer ID ${t.txn_id}: ${fromRaw} -> ${toRaw}`}>
         <span className="route">
-          {account(t.from_account)}
+          {fromName}
           <span className="to">to</span>
-          {account(t.to_account)}
+          {toName}
         </span>
         <span className="amount">
           {t.amount_paid.value} {t.amount_paid.currency} paid
@@ -145,10 +165,12 @@ export function ClaimItem({
   claim,
   byId,
   missing,
+  aliases,
 }: {
   claim: Claim;
   byId: Map<number, TransferRecord>;
   missing: Set<number>;
+  aliases?: ReadonlyMap<string, string>;
 }) {
   const absent = claim.txn_ids.filter((id) => !byId.has(id));
   return (
@@ -157,7 +179,7 @@ export function ClaimItem({
         <p className="statement">{claim.statement}</p>
         {claim.txn_ids.flatMap((id) => {
           const t = byId.get(id);
-          return t ? [<Strip key={id} transfer={t} quoted={quotedFor(claim.amounts, id)} />] : [];
+          return t ? [<Strip key={id} transfer={t} quoted={quotedFor(claim.amounts, id)} aliases={aliases} />] : [];
         })}
         {absent.length > 0 && (
           <p className="notice warn">
@@ -178,7 +200,9 @@ export function ChecksSection({ run }: { run: RunDetail }) {
   return (
     <section aria-labelledby="checks">
       <h2 id="checks">Checks</h2>
-      <p className="meta">Fixed rules run on every answer before anyone sees it.</p>
+      <p className="meta">
+        Code-only checks run on every structured output before any LLM reviewer or analyst sees it.
+      </p>
       {run.verifier_results.length === 0 ? (
         <p className="muted">No checks ran for this case.</p>
       ) : (
@@ -343,7 +367,7 @@ export function AuditSection({ run }: { run: RunDetail }) {
         <ol className="audit">
           {run.events.map((e, i) => (
             <li key={i}>
-              <span className="what">{e.event.replaceAll("_", " ")}</span>
+              <span className="what">{auditEventLabel(e.event)}</span>
               <span className="meta">
                 {actorLabel(e.actor)}, {formatTime(e.at)}
               </span>

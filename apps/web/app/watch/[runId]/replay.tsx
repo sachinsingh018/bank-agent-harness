@@ -26,13 +26,18 @@ import {
   ACTOR_LABELS,
   GUIDED_TOTAL_MS,
   STEP_WEIGHT,
+  buildAccountAliases,
+  buildTransferInfo,
   countVisible,
   effortFor,
   guidedDelays,
   reviewFailureText,
+  toolLabel,
+  type TransferDisplayInfo,
 } from "../../../lib/replay";
 import { FlowDiagram, edgeAmountsText } from "../../_ui/flow";
 import { CheckResult, Meter, ReviewerWord } from "../../_ui/marks";
+import { InfoRef } from "../../_ui/term";
 import styles from "./replay.module.css";
 
 type SpeedKey = "slow" | "normal" | "fast";
@@ -100,6 +105,8 @@ interface Evidence {
   setPinned: (id: number | null) => void;
   /** Transfers behind the money link in focus on the board. */
   fromBoard: ReadonlySet<number>;
+  /** Human-readable transfer labels + raw ID details. */
+  transferInfo: ReadonlyMap<number, TransferDisplayInfo>;
 }
 
 function TxnChips({ ids, evidence, label }: { ids: number[]; evidence: Evidence; label: string }) {
@@ -107,22 +114,32 @@ function TxnChips({ ids, evidence, label }: { ids: number[]; evidence: Evidence;
   const shown = ids.slice(0, MAX_CHIPS);
   return (
     <ul className={styles.chips} aria-label={label}>
-      {shown.map((id) => (
-        <li key={id}>
-          <button
-            type="button"
-            className={`${styles.chip}${evidence.fromBoard.has(id) ? ` ${styles.chipLit}` : ""}`}
-            aria-pressed={evidence.pinned === id}
-            onMouseEnter={() => evidence.setHover([id])}
-            onMouseLeave={() => evidence.setHover(null)}
-            onFocus={() => evidence.setHover([id])}
-            onBlur={() => evidence.setHover(null)}
-            onClick={() => evidence.setPinned(evidence.pinned === id ? null : id)}
-          >
-            <span className={styles.chipKey}>transfer</span> {id}
-          </button>
-        </li>
-      ))}
+      {shown.map((id, idx) => {
+        const meta = evidence.transferInfo.get(id);
+        const text = meta?.label ?? `Transfer ${idx + 1}`;
+        const detail = meta?.detail ?? `Raw transfer ID: ${id}`;
+        return (
+          <li key={id}>
+            <button
+              type="button"
+              className={`${styles.chip}${evidence.fromBoard.has(id) ? ` ${styles.chipLit}` : ""}`}
+              aria-pressed={evidence.pinned === id}
+              onMouseEnter={() => evidence.setHover([id])}
+              onMouseLeave={() => evidence.setHover(null)}
+              onFocus={() => evidence.setHover([id])}
+              onBlur={() => evidence.setHover(null)}
+              onClick={() => evidence.setPinned(evidence.pinned === id ? null : id)}
+            >
+              {text}
+            </button>
+            <InfoRef
+              label={null}
+              detail={detail}
+              labelAria={`Show raw transfer ID for ${text}`}
+            />
+          </li>
+        );
+      })}
       {ids.length > shown.length && (
         <li className={styles.chipMore}>and {ids.length - shown.length} more</li>
       )}
@@ -222,7 +239,10 @@ function TechDetails({ step, effort }: { step: ReplayStep; effort: RunEffort | n
         {step.tool && (
           <>
             <dt>Tool</dt>
-            <dd>{step.tool}</dd>
+            <dd>
+              {toolLabel(step.tool)}{" "}
+              <code className={styles.code}>{step.tool}</code>
+            </dd>
           </>
         )}
         {args && (
@@ -473,6 +493,7 @@ function EndPanel({
       <div className="end-grid">
         <div>
           <h3>Deterministic checks</h3>
+          <p className="meta">Schema, DB citation lookup, and currency math; zero model calls.</p>
           {checks ? (
             <Checks step={checks} />
           ) : (
@@ -482,6 +503,7 @@ function EndPanel({
         {review && (
           <div>
             <h3>Reviewer agent</h3>
+            <p className="meta">Independent maker-checker pass with its own checklist.</p>
             <ReviewerBlock review={review} step={reviewStep} />
           </div>
         )}
@@ -681,6 +703,8 @@ export function Replay({
           ? step.txn_ids
           : []);
   const visible = countVisible(run.graph, index);
+  const aliases = buildAccountAliases(run.graph.nodes);
+  const transferInfo = buildTransferInfo(run.graph, aliases);
   const boardEdge = focusEdge ?? pinnedEdge;
   const evidence: Evidence = {
     hover: hoverTxns,
@@ -688,6 +712,7 @@ export function Replay({
     pinned: pinnedTxn,
     setPinned: setPinnedTxn,
     fromBoard: new Set(txnsOf(run.graph, boardEdge)),
+    transferInfo,
   };
   const shownEdge = boardEdge ? run.graph.edges.find((e) => e.id === boardEdge) : undefined;
   const hasMoney = run.graph.edges.some((e) => (e.transfers?.length ?? 0) > 0);
@@ -858,6 +883,7 @@ export function Replay({
               freshStep={index}
               highlight={highlight}
               motion
+              aliases={aliases}
               label={`Money flow seen so far: ${visible.nodes} accounts and ${visible.edges} links`}
               interactive={{
                 idBase: `flow-${run.run_id}`,
@@ -874,7 +900,7 @@ export function Replay({
           </div>
           <p className={styles.readout}>
             {shownEdge
-              ? edgeAmountsText(shownEdge)
+              ? edgeAmountsText(shownEdge, aliases)
               : "Hover or focus a money link to see its transfers and amounts."}
           </p>
           <Legend motion={hasMoney} />

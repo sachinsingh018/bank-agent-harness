@@ -195,11 +195,11 @@ export function rulesContext(results: Results): RulesContext | null {
 
 /** Plain words for the reasons a case was routed to analyst review. Unknown keys show as recorded. */
 export const REVIEW_REASONS: Record<string, string> = {
-  verifier_failed: "failed the deterministic checks after one retry",
-  limit_steps: "ran out of steps before answering",
-  limit_tokens: "ran out of tokens before answering",
-  limit_time: "ran out of time before answering",
-  schema_failed: "gave an answer in the wrong shape after one retry",
-  reviewer_failed: "the reviewer agent did not finish",
-  reviewer_rejected: "the reviewer agent rejected the answer",
+  verifier_failed: "failed deterministic verification after 1 retry",
+  limit_steps: "step budget reached before submitting findings",
+  limit_tokens: "token budget reached before submitting findings",
+  limit_time: "wall-clock time limit reached",
+  schema_failed: "invalid structured output schema after 1 retry",
+  reviewer_failed: "reviewer agent did not finish",
+  reviewer_rejected: "reviewer agent rejected recommendation",
 };
