@@ -57,6 +57,8 @@ HELDOUT_SCORE_PATH = Path("evals/runs/20261120T032954Z-00b166/score.json")
 CLAUDE_HELDOUT_SCORE_PATH = Path("evals/runs/20261121T151107Z-5cdc9d/score.json")
 CLAUDE_DEV_SCORE_PATH = Path("evals/runs/20261121T152522Z-c3f54c/score.json")
 NEMOTRON_CHECKED_SCORE_PATH = Path("evals/runs/20261128T155109Z-f2dafd/score.json")
+GEMINI_HELDOUT_SCORE_PATH = Path("evals/runs/20261129T232347Z-7f688e/score.json")
+GEMINI_DEV_SCORE_PATH = Path("evals/runs/20261129T231248Z-587d18/score.json")
 RULES_BASELINE = Path("evals/baselines/aml_rules_v1.json")
 
 
@@ -82,6 +84,7 @@ STORIES: tuple[Story, ...] = (
     Story("prompt-versions", "One alert, four prompt versions"),
     Story("other-detectors", "True positives across other scenarios"),
     Story("claude-dev-sample", "Claude on the same development alerts"),
+    Story("gemini-dev-sample", "Gemini 3.8 Flash on the same development alerts"),
 )
 
 # The gallery, in order. Labels and captions are written by hand from the stored runs.
@@ -205,6 +208,70 @@ CURATED: tuple[Curated, ...] = (
         "positive, so the recommendation was right.",
         "claude-dev-sample",
     ),
+    Curated(
+        "56c3ff9b-b260-4a0a-be62-e9d89122cc01",
+        "True positive, escalated",
+        "Gemini 3.8 Flash, answered through a relay session, recommended escalating this "
+        "scatter-gather alert at confidence 0.85. The alert is a true positive, so the "
+        "recommendation was right.",
+        "gemini-dev-sample",
+    ),
+    Curated(
+        "4ae69cc5-168d-4f41-be9f-d7ca1b0a9a67",
+        "True positive, escalated",
+        "Gemini 3.8 Flash, answered through a relay session, recommended escalating this "
+        "fan-in alert at confidence 0.82. The alert is a true positive, so the "
+        "recommendation was right.",
+        "gemini-dev-sample",
+    ),
+    Curated(
+        "6e4b4ba3-3c6c-4ef0-ae09-9f781253a2d0",
+        "True positive, escalated",
+        "Gemini 3.8 Flash, answered through a relay session, recommended escalating this "
+        "fan-out alert at confidence 0.85. It is the same alert as the first case in this "
+        "library, and the recommendation was right.",
+        "gemini-dev-sample",
+    ),
+    Curated(
+        "1132095c-4892-443d-84df-ede0918905a0",
+        "False positive, cleared",
+        "Gemini 3.8 Flash, answered through a relay session, recommended closing this "
+        "fan-out alert at confidence 0.2. The ground truth labels it a false positive, so "
+        "the recommendation was right.",
+        "gemini-dev-sample",
+    ),
+    Curated(
+        "99a5afbc-374d-445e-93f8-6da01a3abb0f",
+        "Escalated, a false positive",
+        "Gemini 3.8 Flash, answered through a relay session, recommended escalating this "
+        "gather-scatter alert at confidence 0.55. Under strict truth it is a false "
+        "positive, though some of its transfers are labelled laundering.",
+        "gemini-dev-sample",
+    ),
+    Curated(
+        "96204301-ced4-4939-836e-dff2082fcaec",
+        "Escalated, a false positive",
+        "Gemini 3.8 Flash, answered through a relay session, recommended escalating this "
+        "fan-in alert at confidence 0.75. Under strict truth it is a false positive, "
+        "though some of its transfers are labelled laundering.",
+        "gemini-dev-sample",
+    ),
+    Curated(
+        "1d693574-9d85-48f0-8f82-c88e705236eb",
+        "False positive, cleared",
+        "Gemini 3.8 Flash, answered through a relay session, recommended closing this "
+        "fan-out alert at confidence 0.15. The ground truth labels it a false positive, so "
+        "the recommendation was right.",
+        "gemini-dev-sample",
+    ),
+    Curated(
+        "34052124-b3ac-4ed8-89fb-51c0d82c6d85",
+        "False positive, cleared",
+        "Gemini 3.8 Flash, answered through a relay session, recommended closing this "
+        "gather-scatter alert at confidence 0.15. The ground truth labels it a false "
+        "positive, so the recommendation was right.",
+        "gemini-dev-sample",
+    ),
 )
 FEATURED = "f7eb0d02-e996-4921-9278-1762e0e5ed03"
 
@@ -220,6 +287,8 @@ class Sources:
     claude_heldout_score: Path = CLAUDE_HELDOUT_SCORE_PATH
     claude_dev_score: Path = CLAUDE_DEV_SCORE_PATH
     nemotron_checked_score: Path = NEMOTRON_CHECKED_SCORE_PATH
+    gemini_heldout_score: Path = GEMINI_HELDOUT_SCORE_PATH
+    gemini_dev_score: Path = GEMINI_DEV_SCORE_PATH
     rules_baseline: Path = RULES_BASELINE
 
 
@@ -391,6 +460,8 @@ def model_badge(model: str) -> tuple[str | None, str]:
         if "haiku" in lowered:
             return "claude", "Claude Haiku"
         return "claude", "Claude"
+    if lowered.startswith("gemini"):
+        return "gemini", "Gemini 3.8 Flash"
     return None, model.split("/")[-1].removesuffix(":free")
 
 
@@ -579,10 +650,18 @@ def _heldout(score: dict[str, Any]) -> dict[str, Any]:
 
 NEMOTRON_LABEL = "Nemotron 3 Ultra, free model on OpenRouter"
 CLAUDE_LABEL = "Claude, answered through a Claude Code session"
+GEMINI_LABEL = "Gemini 3.8 Flash, answered through a relay session"
 NEMOTRON_NOTES = ["Free model, so the cost per case was $0.", "The reviewer agent was off."]
 CLAUDE_NOTES = [
     "Token counts are estimates and the cost per case is not measured.",
     "This is not a paid API run of a Claude API model.",
+    "The answering agents were told to use only the harness tools. That is an instruction, "
+    "not a technical block.",
+    "No reviewer agent was used.",
+]
+GEMINI_NOTES = [
+    "Token counts are estimates (characters / 4) and the cost per case is not measured.",
+    "This is a Gemini 3.8 Flash relay session, not a paid API run.",
     "The answering agents were told to use only the harness tools. That is an instruction, "
     "not a technical block.",
     "No reviewer agent was used.",
@@ -722,6 +801,32 @@ def build_model_runs(sources: Sources) -> list[dict[str, Any]]:
             if len(reviewer) > 1:
                 entry["reviewer"] = reviewer
             runs.insert(1, entry)
+        if sources.gemini_heldout_score.is_file():
+            gem_held = _read_json(sources.gemini_heldout_score, "Gemini held-out score file")
+            runs.append(
+                _model_run(
+                    gem_held,
+                    tag="gemini",
+                    label=GEMINI_LABEL,
+                    kind="heldout",
+                    notes=[
+                        *GEMINI_NOTES,
+                        "Two cases hit the 1800 s wall-clock limit during a 20-minute quota "
+                        "reset and were routed to analyst review.",
+                    ],
+                )
+            )
+        if sources.gemini_dev_score.is_file():
+            gem_dev = _read_json(sources.gemini_dev_score, "Gemini dev sample score file")
+            runs.append(
+                _model_run(
+                    gem_dev,
+                    tag="gemini",
+                    label=GEMINI_LABEL,
+                    kind="dev_sample",
+                    notes=[*GEMINI_NOTES, _dev_note(gem_dev)],
+                )
+            )
     except (KeyError, TypeError):
         raise ExportError("a model run score file is missing an expected field") from None
     return runs

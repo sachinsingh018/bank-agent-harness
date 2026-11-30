@@ -2252,6 +2252,10 @@ button.claim-button[aria-pressed="true"] {
   color: #2554d9;
 }
 
+.model-mark-gemini {
+  color: #1a73e8;
+}
+
 @media (prefers-color-scheme: dark) {
   .model-mark-nvidia {
     color: #82c91e;
@@ -2263,6 +2267,10 @@ button.claim-button[aria-pressed="true"] {
 
   .model-mark-deepseek {
     color: #6ba3ff;
+  }
+
+  .model-mark-gemini {
+    color: #8ab4f8;
   }
 }
 

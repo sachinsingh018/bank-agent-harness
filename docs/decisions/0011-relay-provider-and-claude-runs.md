@@ -39,3 +39,19 @@
 - DeepSeek has run nothing, so it has no badge. /watch and /results say only that it was tried separately by the author and its results are not in this dataset.
 - AL-0679023ed0bc, one of the new cases, had been seen in project notes (see above).
 - `harness/test_no_model_ids.py` allows the story id `claude-dev-sample`, which only starts like a model id.
+
+## Addendum, 2026-11-29: Gemini 3.8 Flash relay runs and Gemini badge
+
+**What:** Two local eval runs used the `gemini-session` relay profile (Gemini 3.8 Flash workers answering through `evals/relay`) with prompt v5, maker-only (`--no-review`), max-wall 1800 s, and are now shown on `/results` and `/watch`:
+- Held-out run `20261129T232347Z-7f688e` (73 alerts, concurrency 15).
+- Dev sample run `20261129T231248Z-587d18` (27 alerts, concurrency 10).
+- Eight replays from the 27 dev sample alerts (story `gemini-dev-sample`, matching the same 8 alerts as `claude-dev-sample`): 3 true positives escalated, 3 false positives cleared, 2 false positives escalated.
+- `apps/web/app/_ui/model-badge.tsx` adds the Gemini mark and `evals/export_showcase.py` maps `gemini*` models to `("gemini", "Gemini 3.8 Flash")`, which also populates the `/watch?model=gemini` filter chip.
+
+**Limits, stated on the site:**
+- This is a Gemini 3.8 Flash relay session, not a paid API run.
+- Isolation of labels is by instruction only: the answering workers were told to use only the tools and data in `req_<n>.json` and not to inspect `transaction_labels`, `evals/datasets/`, `docs/session-log.md`, or `apps/web/content/showcase/v1/`. That is an instruction, not a technical block.
+- Token counts are estimates (`characters / 4` of the request and response JSON) and cost per case is not measured.
+- No reviewer agent was used.
+- In the held-out run, 2 cases (`AL-93b61dc94674` and `AL-967d6c0484d7`) hit the 1800 s wall-clock limit during a 20-minute quota reset and were routed to analyst review.
+- `harness/test_no_model_ids.py` allows the story id `gemini-dev-sample`.

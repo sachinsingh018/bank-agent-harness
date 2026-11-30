@@ -374,6 +374,8 @@ def _claude_sources(tmp_path: Path, *, with_dev: bool = True) -> ex.Sources:
         claude_heldout_score=tmp_path / "claude_held.json",
         claude_dev_score=dev,
         nemotron_checked_score=tmp_path / "none_checked.json",
+        gemini_heldout_score=tmp_path / "none_gem_held.json",
+        gemini_dev_score=tmp_path / "none_gem_dev.json",
         rules_baseline=base.rules_baseline,
     )
 
@@ -418,6 +420,8 @@ def test_model_runs_skip_missing_claude_files(tmp_path: Path) -> None:
             claude_heldout_score=tmp_path / "none1.json",
             claude_dev_score=tmp_path / "none2.json",
             nemotron_checked_score=tmp_path / "none3.json",
+            gemini_heldout_score=tmp_path / "none4.json",
+            gemini_dev_score=tmp_path / "none5.json",
             rules_baseline=base.rules_baseline,
         )
     )
@@ -487,10 +491,11 @@ def test_write_bundle_removes_only_stale_runs(tmp_path: Path) -> None:
 
 def test_curated_table_matches_the_plan() -> None:
     ids = [c.run_id for c in ex.CURATED]
-    assert len(ids) == 16 == len(set(ids)) and ex.FEATURED == ids[0]
+    assert len(ids) == 24 == len(set(ids)) and ex.FEATURED == ids[0]
     stories = {s.id: [c.run_id for c in ex.CURATED if c.story == s.id] for s in ex.STORIES}
     assert stories["prompt-versions"] == ids[:4] and stories["other-detectors"] == ids[4:6]
-    assert stories["claude-dev-sample"] == ids[8:]
+    assert stories["claude-dev-sample"] == ids[8:16]
+    assert stories["gemini-dev-sample"] == ids[16:]
     for c in ex.CURATED:
         assert not any(d in c.caption for d in DASHES)
 
@@ -502,6 +507,7 @@ def test_model_badge_maps_only_recorded_models() -> None:
     )
     assert ex.model_badge("claude-code-session") == ("claude", "Claude")
     assert ex.model_badge("claude-haiku-via-claude-code") == ("claude", "Claude Haiku")
+    assert ex.model_badge("gemini-3.8-flash-session") == ("gemini", "Gemini 3.8 Flash")
     # An unknown model gets no tag, and never a DeepSeek or other guessed tag.
     assert ex.model_badge("deepseek/deepseek-v4") == (None, "deepseek-v4")
     assert ex.model_badge("inclusionai/ling-3.2-flash:free") == (None, "ling-3.2-flash")

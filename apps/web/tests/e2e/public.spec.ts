@@ -117,10 +117,13 @@ test("gallery shows the recorded model badges, the legend and every case", async
   ).toBeVisible();
   const nemotron = cards.filter((c) => c.model_tag === "nemotron").length;
   const claude = cards.filter((c) => c.model_tag === "claude").length;
+  const gemini = cards.filter((c) => c.model_tag === "gemini").length;
   expect(nemotron).toBeGreaterThan(0);
   expect(claude).toBeGreaterThan(0);
+  expect(gemini).toBeGreaterThan(0);
   await expect(page.locator('.model-badge[data-model-tag="nemotron"]')).toHaveCount(nemotron);
   await expect(page.locator('.model-badge[data-model-tag="claude"]')).toHaveCount(claude);
+  await expect(page.locator('.model-badge[data-model-tag="gemini"]')).toHaveCount(gemini);
   await expect(page.locator(".model-badge", { hasText: /deep.?seek/i })).toHaveCount(0);
 });
 

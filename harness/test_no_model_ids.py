@@ -16,8 +16,8 @@ MODEL_ID = re.compile(
 )
 
 
-# A showcase story id that merely starts like a model id.
-NOT_MODEL_IDS = ("claude-dev-sample",)
+# Showcase story ids that merely start like model ids.
+NOT_MODEL_IDS = ("claude-dev-sample", "gemini-dev-sample")
 
 
 def _is_test_file(path: Path) -> bool:

@@ -124,6 +124,19 @@ output = "0"
 cache_read = "0"
 cache_write = "0"
 
+# A Gemini 3.8 Flash relay session answering through files (evals/relay), with the real harness
+# loop, tools, verifiers and limits. Token counts are estimates (chars / 4), cost not measured.
+[profiles.gemini-session]
+provider = "relay"
+model = "gemini-3.8-flash-session"
+max_output_tokens = 16000
+
+[profiles.gemini-session.prices]
+input = "0"
+output = "0"
+cache_read = "0"
+cache_write = "0"
+
 # Fast, ultra-low-cost investigator for interactive live demos with prefetched dossiers.
 # DeepSeek: only synthetic or public data may be sent (CLAUDE.md).
 [profiles.openrouter-deepseek-demo]

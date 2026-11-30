@@ -94,7 +94,12 @@ export function isRelay(provider: string | null | undefined): boolean {
 
 export function modelLabel(model: { provider: string; model: string }): string {
   if (model.provider === "scripted") return "scripted test run";
-  if (isRelay(model.provider)) return "Claude, answered through a Claude Code session";
+  if (isRelay(model.provider)) {
+    if (model.model.toLowerCase().includes("gemini")) {
+      return "Gemini 3.8 Flash, answered through a relay session";
+    }
+    return "Claude, answered through a Claude Code session";
+  }
   const name = model.model.split("/").pop() ?? model.model;
   return name.replace(/:free$/, "");
 }
